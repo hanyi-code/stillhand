@@ -6,6 +6,10 @@ const child=spawn(process.env.STILLHAND_PYTHON??'/usr/bin/python3',[fileURLToPat
 const client=new McpClient({command:process.execPath,args:[fileURLToPath(new URL('../server.mjs',import.meta.url))],timeoutMs:30000}),rows=[];
 async function telemetry(){try{return JSON.parse(await fs.readFile(path.join(dir,'state.json'),'utf8'));}catch{return null;}}
 async function wait(check){for(let n=0;n<200;n++){const state=await telemetry();if(state&&check(state))return state;await new Promise(r=>setTimeout(r,50));}throw Error('GTK fixture state did not satisfy acceptance.');}
+const run=promisify(execFile);
+async function focus(){const active=(await run('xdotool',['getactivewindow'])).stdout.trim(),keyboard=(await run('xdotool',['getwindowfocus'])).stdout.trim();return{active,keyboard};}
+let foreground;
+async function checkFocus(operation){assert.deepEqual(await focus(),foreground,operation+' must preserve the operating-system foreground and keyboard focus');}
 try{
  await wait(s=>s.front_active&&!s.back_active);await client.connect();await client.call('devices');let selected;
  for(let n=0;n<100&&!selected;n++){const list=(await client.call('windows')).structuredContent.windows;selected=list.find(w=>w.pid===child.pid&&w.title===title);if(!selected)await new Promise(r=>setTimeout(r,50));}assert.ok(selected);
@@ -21,17 +25,18 @@ e.snapshot_row=row
 w=next(w for w in e.list_windows()['windows'] if w['pid']==int(sys.argv[2]) and w['title']==sys.argv[3]);r=e.observe(w);print(json.dumps(dict(complete=r['elements_complete'],elements=len(r['elements']),errors=errors)))`,fileURLToPath(new URL('../native/linux/desktop.py',import.meta.url)),String(child.pid),title],{timeout:20000});
   throw Error('Fixture accessibility readiness failed: '+probe.stdout.trim());
  }
+ foreground=await focus();
  for(const spec of [
   {operation:'fill',selector:{role:'Edit',label:'Input'},value:'后台中文',check:s=>s.value==='后台中文',scope:'control'},
   {operation:'click',selector:{role:'Button',label:'Counter'},check:s=>s.clicks===1,scope:'window'},
   {operation:'scroll',selector:{role:'ScrollBar',label:'Scroll meter'},direction:'down',amount:1,check:s=>s.scroll>0,scope:'window'},
   {operation:'fill',selector:{role:'Edit',label:'Input'},value:'验收完成',expect:[{element:{selector:{role:'Edit',label_contains:'Input'},value_equals:'验收完成'}}],check:s=>s.value==='验收完成',scope:'window'}
  ]){const {check,scope,...args}=spec,t=Date.now();
-  const before=await telemetry();if(args.operation==='scroll'&&!before.scroll_editable){await assert.rejects(client.call('perform',{...target,...args}),e=>e.code==='SCROLL_UNSUPPORTED');const after=await telemetry();assert.equal(after.scroll,before.scroll);assert.equal(after.back_active,false);rows.push({operation:'scroll',status:'read_only_refused',ms:Date.now()-t});continue;}
-  const r=(await client.call('perform',{...target,...args})).structuredContent;assert.equal(r.observation.scope,scope);const state=await wait(check);assert.equal(state.back_active,false);assert.equal(state.front_active,true);if(args.operation==='fill')assert.equal(r.status,'verified');rows.push({operation:args.operation,scope,status:r.status,ms:Date.now()-t});}
+  const before=await telemetry();if(args.operation==='scroll'&&!before.scroll_editable){await assert.rejects(client.call('perform',{...target,...args}),e=>e.code==='SCROLL_UNSUPPORTED');const after=await telemetry();assert.equal(after.scroll,before.scroll);assert.equal(after.back_active,false);await checkFocus('read-only scroll');rows.push({operation:'scroll',status:'read_only_refused',ms:Date.now()-t});continue;}
+  const r=(await client.call('perform',{...target,...args})).structuredContent;assert.equal(r.observation.scope,scope);const state=await wait(check);assert.equal(state.back_active,false);await checkFocus(args.operation);if(args.operation==='fill')assert.equal(r.status,'verified');rows.push({operation:args.operation,scope,status:r.status,ms:Date.now()-t});}
  const text=(await client.call('keyboard',{...target,operation:'text',text_mode:'append',text:'追加中文',selector:{role:'Edit',label:'Input'}})).structuredContent;
  assert.equal(text.status,'verified');assert.equal(text.keyboard.focus_used,false);await wait(s=>s.value==='验收完成追加中文');
- const r=(await client.call('keyboard',{...target,operation:'key',key:'F7'})).structuredContent;assert.equal(r.observation.scope,'window');await new Promise(resolve=>setTimeout(resolve,250));const state=await telemetry();assert.ok(state.keys===0||state.keys===1);assert.equal(state.back_active,false);assert.equal(state.front_active,true);
+ const r=(await client.call('keyboard',{...target,operation:'key',key:'F7'})).structuredContent;assert.equal(r.observation.scope,'window');await new Promise(resolve=>setTimeout(resolve,250));const state=await telemetry();assert.ok(state.keys===0||state.keys===1);assert.equal(state.back_active,false);await checkFocus('keyboard');
  // Application acceptance of synthetic X11 events is separate from delivery.
  if(state.keys===0)assert.ok(['executed_unverified','effect_observed'].includes(r.status));
  console.log(JSON.stringify({status:'passed',actions:rows,semanticKeyboard:'verified',rawKeyboard:{actualEvents:state.keys,status:r.status},elapsedMs:Date.now()-start}));
