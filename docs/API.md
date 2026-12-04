@@ -54,7 +54,7 @@ Indexed `click`, `fill`, and `scroll` remain available when the caller owns the 
 
 Each operation observes, uniquely resolves when applicable, dispatches once and returns fresh state while holding the device queue. `expect` is available as in `perform`. Semantic text values are limited to 65536 characters including appended content. There is no lock between separate shortcut and insertion calls: use one workflow per target and inspect current state.
 
-`focus_policy` defaults to `auto`. Both `auto` and `background_only` send only background input on Windows, macOS and Linux. An unavailable background route ends the operation; no refusal, missing capability or timeout automatically escalates to foreground. Explicit `foreground` requires approval for that one keyboard operation. The native executor forwards a separate host consent prompt before activation, restoration or keyboard focus; a session's application-access consent is insufficient. Missing or declined foreground consent returns `FOREGROUND_APPROVAL_REQUIRED` with zero delivered input. Minimized targets remain minimized under the default policy.
+`focus_policy` defaults to `auto`. Both `auto` and `background_only` send only background input on Windows, macOS and Linux. An unavailable background route ends the operation; no refusal, missing capability or timeout automatically escalates to foreground. Explicit `foreground` is reserved for tasks that permit focus. Under the default `task` policy the trusted MCP host authorizes the task, without additional application/action prompts. Under optional `prompt` policy, the native executor requests process-scoped application consent and separate consent for each foreground operation; declining the latter returns `FOREGROUND_APPROVAL_REQUIRED` with zero delivered input. Minimized targets remain minimized under the default policy.
 
 Semantic replace/append does not request keyboard focus even under foreground policy. Raw insert/key/shortcut returns requested/actual modes without any automatic foreground fallback. A reported background route is delivery evidence, not proof that an application will never activate itself. Verify on the real OS and application. Focus-based delivery can temporarily activate a target and interfere with human typing; mouse noninterference is a separate contract.
 
@@ -80,6 +80,8 @@ Standard MCP notification:
 
 A queued cancelled request is skipped before input (`REQUEST_CANCELLED`). Cancelling after input begins reports `INPUT_RESULT_UNKNOWN`. A native command that has already begun may finish before cancellation is reported. Cancelling a request does not close the service, close other tasks, auto-approve a prompt or restore focus by switching windows. Its pending permission request is cancelled separately.
 
+After a backend disconnect or startup failure, the next explicit call can reconnect. An in-flight failed request is not replayed. Observations from a previous connection are invalidated before input; obtain fresh state after reconnecting. Explicit client shutdown prevents reconnection.
+
 Connection shutdown closes all work owned by that connection. Ending an executor session can affect the work attached to that session. Nothing provides exactly-once business execution or automatic compensation; after uncertainty, observe and reconcile.
 
 ## Boundaries
@@ -90,7 +92,7 @@ Mouse tools cannot set foreground delivery or coordinates. `fill` uses a settabl
 
 ## Native adapters
 
-The default local executor is built from this repository. Application inspection/input first requires host-forwarded session consent tied to the process identity. OS accessibility/event-posting permissions remain required. No missing native capability triggers a fallback to an external control engine.
+The default local executor is built from this repository. Task authorization is delegated to the trusted MCP host by default. Set `STILLHAND_APPROVAL_POLICY=prompt` for additional native application/foreground approval requests. The policy is fixed at process startup; tool arguments cannot modify it. Process/window ownership is checked under both policies. OS accessibility/event-posting permissions remain required. No missing native capability triggers a fallback to an external control engine.
 
 Windows uses UI Automation and Win32. macOS uses AX actions/value attributes and Core Graphics; background raw keys require the exact target to be the application's internal focused window. Linux uses AT-SPI for semantic actions and editable text; background raw keys require an unambiguous X11 window correlation. Wayland focus/event restrictions are not bypassed. Unsupported routes refuse before input; uncertain effects are never replayed.
 

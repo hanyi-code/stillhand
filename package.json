@@ -1,6 +1,6 @@
 {
   "name": "stillhand-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Background desktop actions with atomic per-device steps and isolated request cancellation over MCP.",
   "license": "MIT",
   "type": "module",
@@ -46,10 +46,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/xiaokele1997/stillhand.git"
+    "url": "git+https://github.com/hanyi-code/stillhand.git"
   },
-  "homepage": "https://github.com/xiaokele1997/stillhand#readme",
+  "homepage": "https://github.com/hanyi-code/stillhand#readme",
   "bugs": {
-    "url": "https://github.com/xiaokele1997/stillhand/issues"
+    "url": "https://github.com/hanyi-code/stillhand/issues"
   }
 }

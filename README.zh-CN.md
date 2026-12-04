@@ -9,15 +9,15 @@ Stillhand 让 MCP 客户端发现应用窗口、读取控件、点击、填写�
 ## 默认后台执行
 
 - 鼠标操作使用定向后台路线，不移动系统鼠标。
-- 默认键盘输入保持后台；需要前台焦点时，必须对该次操作单独授权。
+- 默认键盘输入保持后台；只有任务允许并明确选择前台输入时才使用焦点，不自动回退到前台。
 - 不会为了访问目标而自动显示隐藏窗口或恢复最小化窗口。
-- 应用访问需要会话授权。后台路线不可用时返回原因，结果不确定的输入不会自动重放。
+- 默认沿用可信 MCP 宿主中的任务授权，不重复询问每个应用或动作。后台路线不可用时返回原因，结果不确定的输入不会自动重放。
 
 控件兼容性取决于应用、桌面会话和系统权限。支持某个操作系统不等于兼容该系统上的所有应用，详见 [平台兼容性](docs/COMPATIBILITY.md)。
 
 ## 开始使用
 
-需要 **Node.js 22+**、已登录的交互式桌面，以及支持 **MCP stdio 和 elicitation 审批转发**的客户端。
+需要 **Node.js 22+**、已登录的交互式桌面，以及支持 **MCP stdio** 的可信客户端。
 
 | 平台 | 原生运行条件 |
 | --- | --- |
@@ -28,7 +28,7 @@ Stillhand 让 MCP 客户端发现应用窗口、读取控件、点击、填写�
 Windows、macOS 首次使用时从项目源码构建辅助程序并在本机缓存；Linux 使用系统辅助功能绑定。Stillhand 不会自动安装系统运行条件。
 
 ```sh
-git clone https://github.com/xiaokele1997/stillhand.git
+git clone https://github.com/hanyi-code/stillhand.git
 cd stillhand
 ```
 
@@ -45,7 +45,7 @@ cd stillhand
 }
 ```
 
-按客户端要求使用对应的配置格式，然后重启或重载 MCP 连接。从 `devices → windows → observe` 开始发现目标，确认应用审批后再允许输入。不能转发审批提示的客户端无法授权应用访问。
+按客户端要求使用对应的配置格式，然后重启或重载 MCP 连接。从 `devices → windows → observe` 开始发现目标，仅执行你已在客户端授权的任务。如需额外的应用和前台操作审批，可设置 `STILLHAND_APPROVAL_POLICY=prompt`；该可选模式要求客户端支持 MCP elicitation。
 
 可选的 [Stillhand skill](skills/stillhand/SKILL.md) 提供代理调用流程。[原生适配文档](docs/NATIVE.md) 说明权限、运行条件和自定义执行器配置。
 

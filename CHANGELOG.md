@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Recover stdio and native connections after disconnects or startup failures without replaying failed input.
+- Invalidate observations from a previous connection before accepting new input.
+- Use host task authorization by default; additional application/action prompts remain available through the optional `prompt` policy.
+
 ## 0.1.0
 
 Initial version.

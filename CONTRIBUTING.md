@@ -33,7 +33,7 @@ The suite uses disposable stdio fixtures. Windows and macOS also compile their n
 
 Cover the boundary being changed: exact process/window ownership, fresh handles, unique selectors, permissions, cancellation, result classification and cleanup. A regression test should reproduce the failure before the fix.
 
-For native input changes, use a disposable application or document that you own. Verify the actual effect, target foreground/focus behavior, refusal paths and cleanup. Test with normal human activity on unrelated windows; do not require the user to freeze the desktop. Preserve silent defaults and separate single-operation foreground consent.
+For native input changes, use a disposable application or document that you own. Verify the actual effect, target foreground/focus behavior, refusal paths and cleanup. Test with normal human activity on unrelated windows; do not require the user to freeze the desktop. Preserve silent defaults, host task authorization and the optional prompt policy.
 
 For performance changes, state the workload, action count, preparation, execution/readback and cleanup costs. Compare equivalent workloads and include failures or untested cases. For scheduling changes, verify interleaved requests and cancellation across separate windows, not just elapsed time.
 

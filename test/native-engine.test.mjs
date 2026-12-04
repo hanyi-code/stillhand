@@ -13,7 +13,7 @@ test('native argument validation happens before spawning or requesting app conse
  await assert.rejects(client.call('click',{pid:1,window_id:-1}),e=>e.code==='TARGET_REQUIRED');
 });
 test('native application consent is required, refused before any UI observation, and scoped to process identity',async()=>{
- const c=new NativeClient(),calls=[];let started='one';
+ const c=new NativeClient({approvalPolicy:'prompt'}),calls=[];let started='one';
  c.connect=async()=>{};c.request=async(name,args)=>{calls.push(name);if(name==='describe_window')return{pid:7,started,path:'fixture.exe',name:'fixture'};return{};};
  await assert.rejects(c.call('get_window_state',{pid:7,window_id:8}),e=>e.code==='APPROVAL_REQUIRED');
  assert.deepEqual(calls,['describe_window']);
@@ -39,7 +39,7 @@ test('Windows native worker compiles and responds independently',{skip:process.p
 });
 
 function consentFixture(onRequest,getSignal){
- const c=new NativeClient({onRequest,getSignal}),calls=[];
+ const c=new NativeClient({onRequest,getSignal,approvalPolicy:'prompt'}),calls=[];
  c.connect=async()=>{};
  c.request=async(name,args)=>{calls.push({name,args});return name==='describe_window'?{pid:7,started:'fixture-start',path:'/fixture/app',name:'Fixture'}:{delivery:{mode:args.delivery_mode,delivered_count:1}};};
  c.approved.add(JSON.stringify([7,'fixture-start','/fixture/app']));

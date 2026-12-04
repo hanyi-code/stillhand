@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/xiaokele1997/stillhand/security/advisories/new
+    url: https://github.com/hanyi-code/stillhand/security/advisories/new
     about: Use private vulnerability reporting; do not disclose vulnerabilities in public issues.
   - name: Usage and API reference
-    url: https://github.com/xiaokele1997/stillhand/blob/main/docs/API.md
+    url: https://github.com/hanyi-code/stillhand/blob/main/docs/API.md
     about: Read target selection, keyboard policies, result handling and cancellation.

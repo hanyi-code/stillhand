@@ -40,7 +40,7 @@ The baseline protection for `main` requires a PR, passing checks, a current base
 - Release deliberately from reviewed `main`; CI must not publish on a contributor's request.
 - Verify the changelog and matching package, server and optional plugin versions.
 - Run tests, `npm run check`, `npm pack --dry-run` and `python tools/package.py`; inspect archive contents.
-- Confirm native prerequisites, approval forwarding and actual effects for the routes claimed in release notes.
+- Confirm native prerequisites, the configured authorization policy and actual effects for the routes claimed in release notes.
 - Publish only to accounts and registries the owner controls. Keep release notes user-facing: changes, migration instructions and known compatibility limits.
 - Keep credentials, private acceptance records and internal development notes out of commits and release assets.
 
