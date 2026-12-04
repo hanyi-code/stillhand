@@ -1,0 +1,21 @@
+# Platform compatibility
+
+Stillhand includes native adapters for Windows, macOS and Linux. Input routes depend on the OS, accessibility provider and target application. The project does not claim that every human action can be reproduced silently in every application.
+
+| Platform | Interfaces | Important limits |
+| --- | --- | --- |
+| Windows | UI Automation and targeted Win32 messages | Background input requires an admitted application/control route. Generic providers that can activate a window are refused when no silent route is available. |
+| macOS | Accessibility and Core Graphics | Requires OS permissions. Background raw keys require exact window correlation and the application's internal focused window/control. |
+| Linux | AT-SPI and targeted X11 events | Requires an active accessibility session. Raw background keys depend on X11 correlation and application event acceptance; Wayland restrictions are respected. |
+
+## Window and focus behavior
+
+Default operations do not deliberately activate, show or restore a target window to make it accessible. Minimized, hidden or unavailable controls may be refused. Keyboard `auto` and `background_only` never escalate to foreground. Explicit foreground keyboard input requires separate approval for that operation.
+
+Accessibility providers and application callbacks can have their own side effects, including opening dialogs or changing focus. An unexpected effect must be inspected; uncertain input is not retried automatically. Avoid simultaneous human and agent edits to the same application or shared dialog.
+
+## Verification levels
+
+CI covers protocol, scheduling, policy and platform-specific compilation or adapter logic. It does not certify GUI behavior. Windows has been exercised with selected native controls and browser routes. macOS and Linux still require application-level verification on real hardware; cross-platform CI success must not be presented as that verification.
+
+When reporting compatibility, include the OS, application and versions, action, result and whether target focus changed. Keep private traces and desktop content out of public reports. See [CONTRIBUTING.md](../CONTRIBUTING.md) for native input validation requirements.

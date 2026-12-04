@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {BackgroundController} from '../lib/controller.mjs';
+
+class Driver {
+  constructor(){this.calls=[];this.value='';this.position=0;this.clicks=0;this.snapshot=0;this.verify='unknown';this.catalog=[{name:'click',inputSchema:{properties:{delivery_mode:{enum:['background','foreground']}}}},{name:'scroll',inputSchema:{properties:{delivery_mode:{enum:['background','foreground']}}}},{name:'set_value'},{name:'verify_state'}];}
+  async connect(){this.connection=Promise.resolve();return this;}
+  async close(){this.closed=true;}
+  async call(name,args){
+    this.calls.push({name,args});
+    if(name==='health_report')return{structuredContent:{platform:'win32',overall:'ok',checks:['platform_supported','session_active','ax_capability'].map(name=>({name,status:'pass'}))}};
+    if(name==='list_windows')return{structuredContent:{windows:[{pid:100,window_id:200}]}};
+    if(name==='get_window_state'){
+      this.snapshot++;
+      const elements=[{element_index:0,role:'Button',label:`Counter ${this.clicks}`,actions:['invoke']},{element_index:1,role:'Edit',label:'Input',value:this.value,actions:['set_value']},{element_index:2,role:'List',label:'Rows',actions:['scroll']},{element_index:3,parent_index:2,role:'ScrollBar',label:'Vertical',value:this.position},{element_index:4,parent_index:3,role:'Button',label:'下一行',actions:['invoke']}].map(e=>({...e,enabled:true,element_token:`s${this.snapshot}:${e.element_index}`}));
+      return{structuredContent:{pid:100,window_id:200,snapshot_id:`s${this.snapshot}`,elements,elements_complete:true,truncated:false}};
+    }
+    if(name==='click'){assert.equal(args.delivery_mode,'background');if(args.element_token.endsWith(':4'))this.position++;else this.clicks++;}
+    if(name==='set_value')this.value=args.value;
+    if(name==='verify_state')return{structuredContent:{status:this.verify}};
+    return{structuredContent:{}};
+  }
+}
+const observe=c=>c.call('observe',{pid:100,window_id:200});
+function fixture(){const driver=new Driver();let time=0;const controller=new BackgroundController([{id:'local',client:driver}],{now:()=>time});return{driver,controller,advance:n=>time+=n};}
+
+test('click consumes the snapshot and returns a fresh observation',async()=>{
+  const{driver,controller}=fixture();const state=await observe(controller);
+  const result=await controller.call('click',{observation_id:state.observation_id,element_index:0});
+  assert.equal(result.status,'effect_observed');assert.notEqual(result.observation.observation_id,state.observation_id);
+  await assert.rejects(controller.call('click',{observation_id:state.observation_id,element_index:0}),/STALE_OBSERVATION/);
+  assert.equal(driver.clicks,1);
+});
+test('fill verifies structured value and scrolling selects only an observed descendant button',async()=>{
+  const{driver,controller}=fixture();let state=await observe(controller);
+  const filled=await controller.call('fill',{observation_id:state.observation_id,element_index:1,value:'后台中文'});
+  assert.equal(filled.status,'verified');
+  const scrolled=await controller.call('scroll',{observation_id:filled.observation.observation_id,element_index:2,direction:'down'});
+  assert.equal(scrolled.route,'observed-scrollbar-button');assert.equal(driver.position,1);
+  assert.equal(driver.calls.filter(c=>c.name==='scroll').length,0);
+});
+test('foreground overrides, malformed postconditions and absent background capability cause no input',async()=>{
+  const{driver,controller}=fixture();let state=await observe(controller);
+  await assert.rejects(controller.call('click',{observation_id:state.observation_id,element_index:0,delivery_mode:'foreground'}),/Unsupported argument/);
+  await assert.rejects(controller.call('click',{observation_id:state.observation_id,element_index:0,expect:[{element:{selector:{role:'Button'},exists:false}}]}),/absence/);
+  driver.catalog[0].inputSchema={};
+  await assert.rejects(controller.call('click',{observation_id:state.observation_id,element_index:0}),/BACKGROUND_NOT_ADVERTISED/);
+  assert.equal(driver.clicks,0);
+});
+test('unknown or unmet postconditions are never success',async()=>{
+  const{driver,controller}=fixture();let state=await observe(controller);
+  const input={observation_id:state.observation_id,element_index:0,expect:[{window:{exists:true}}]};
+  assert.equal((await controller.call('click',input)).status,'postcondition_unknown');
+  state=await observe(controller);driver.verify='unsatisfied';
+  assert.equal((await controller.call('click',{...input,observation_id:state.observation_id})).status,'postcondition_unsatisfied');
+});
+test('new observations and expiry invalidate old tokens; backend errors are not retried',async()=>{
+  const{driver,controller,advance}=fixture();const old=await observe(controller);let state=await observe(controller);
+  await assert.rejects(controller.call('fill',{observation_id:old.observation_id,element_index:1,value:'x'}),/STALE/);
+  advance(60001);await assert.rejects(controller.call('click',{observation_id:state.observation_id,element_index:0}),/STALE/);
+  state=await observe(controller);const original=driver.call.bind(driver);let attempts=0;
+  driver.call=async(name,args)=>{if(name==='click'){attempts++;throw Error('background_unavailable');}return original(name,args);};
+  await assert.rejects(controller.call('click',{observation_id:state.observation_id,element_index:0}),/background_unavailable/);
+  await assert.rejects(controller.call('click',{observation_id:state.observation_id,element_index:0}),/STALE/);
+  assert.equal(attempts,1);await controller.close();assert.equal(driver.closed,true);
+});
+
+test('native scrolling permits user focus/cursor changes elsewhere while the target stays background',async()=>{
+  const driver=new Driver();let received;
+  const controller=new BackgroundController([{id:'local',client:driver,nativeScroll:async(input,options)=>{received={input,options};driver.position++;return{route:'uia-scroll-pattern',moved:true,targetRemainedBackground:true,foregroundUnchanged:false,focusUnchanged:false,cursorUnchanged:false};}}]);
+  const state=await observe(controller);
+  const result=await controller.call('scroll',{observation_id:state.observation_id,element_index:2,direction:'down'});
+  assert.equal(result.status,'verified');assert.equal(received.input.window_id,200);assert.equal(received.input.label,'Rows');
+  assert.equal(driver.calls.filter(c=>c.name==='scroll'||c.name==='click').length,0);
+  await controller.close();assert.equal(received.options.signal.aborted,true);
+  await assert.rejects(controller.call('windows',{}),/SESSION_ENDED/);
+});
+
+test('a moved scroll position without target background proof is not verified',async()=>{
+  const driver=new Driver();
+  const controller=new BackgroundController([{id:'local',client:driver,nativeScroll:async()=>({route:'uia-scroll-pattern',moved:true,targetRemainedBackground:false,foregroundUnchanged:true,focusUnchanged:true})}]);
+  try{const state=await observe(controller);const result=await controller.call('scroll',{observation_id:state.observation_id,element_index:2,direction:'down'});assert.equal(result.status,'executed_unverified');}finally{await controller.close();}
+});

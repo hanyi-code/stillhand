@@ -1,0 +1,15 @@
+.artifacts/
+node_modules/
+*.log
+*.tgz
+*.zip
+*.exe
+*.dll
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+.idea/

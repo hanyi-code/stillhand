@@ -1,0 +1,10 @@
+.artifacts/
+node_modules/
+test/
+.github/
+.env*
+*.log
+*.exe
+*.dll
+*.tgz
+*.zip

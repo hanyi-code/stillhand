@@ -1,0 +1,43 @@
+name: Bug report
+description: Report a reproducible problem with Stillhand.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security vulnerabilities use private reporting, not this form.
+        Include only redacted text. Do not attach raw UI trees, screenshots containing private information, credentials or configuration backups.
+  - type: input
+    id: version
+    attributes:
+      label: Stillhand version or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Operating system
+      options: [Windows, macOS, Linux]
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS version, target application/version, Node.js version and MCP client/version. For Linux include X11 or Wayland.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Use a disposable document or application and the smallest sequence that reproduces the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: Include any error code, whether the action took effect and whether the target acquired foreground or keyboard focus.
+    validations:
+      required: true

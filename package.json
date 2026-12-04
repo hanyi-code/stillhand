@@ -1,0 +1,55 @@
+{
+  "name": "stillhand-mcp",
+  "version": "0.1.0",
+  "description": "Background desktop actions with atomic per-device steps and isolated request cancellation over MCP.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "stillhand-mcp": "server.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "desktop-automation",
+    "accessibility",
+    "background"
+  ],
+  "files": [
+    "server.mjs",
+    "lib/",
+    "native/",
+    "skills/",
+    "docs/",
+    "examples/",
+    ".codex-plugin/",
+    ".mcp.json",
+    "tools/install-codex.mjs",
+    "tools/check-release.mjs",
+    "tools/smoke.mjs",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "smoke": "node tools/smoke.mjs",
+    "check": "node tools/check-release.mjs",
+    "prepack": "node tools/check-release.mjs --quiet"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xiaokele1997/stillhand.git"
+  },
+  "homepage": "https://github.com/xiaokele1997/stillhand#readme",
+  "bugs": {
+    "url": "https://github.com/xiaokele1997/stillhand/issues"
+  }
+}

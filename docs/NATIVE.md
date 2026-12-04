@@ -1,0 +1,35 @@
+# Native adapters
+
+Stillhand's MCP server forwards application consent, serializes each desktop's operations and communicates with platform helpers over private stdio. The default local adapter is built from this repository.
+
+| Platform | Helper | System interfaces |
+| --- | --- | --- |
+| Windows | C# source compiled with .NET Framework | UI Automation and Win32 |
+| macOS | Objective-C source compiled with the system SDK | Accessibility, Core Graphics, Foundation and AppKit |
+| Linux | Python source using system accessibility bindings | AT-SPI and Xlib |
+
+## Prerequisites and permissions
+
+Use Node.js 22+ and an interactive desktop session. Windows needs the system .NET Framework 4 compiler/runtime. macOS needs Xcode Command Line Tools and the appropriate Accessibility/event-posting permissions. Linux needs Python 3, PyGObject and AT-SPI 2; supported X11 keyboard routes also use Xlib.
+
+Windows and macOS helpers are compiled on first use and cached using a source digest. Linux loads system bindings. Missing prerequisites are reported; helpers are not downloaded and OS permissions are not granted automatically.
+
+Application observation and input require consent forwarded through the MCP host, scoped to the process identity and connection. Foreground keyboard delivery requires separate consent for each operation. OS permissions and desktop-session restrictions remain in effect.
+
+## Input routes
+
+- **Windows:** structured UI Automation targets with admitted native message routes for background controls. Chrome web controls use the exact renderer HWND. Generic providers without an admitted silent route are refused in the background. Explorer UIItemsView scrolling uses native wheel notches (`by: "line"`); page granularity is not supported on that route.
+- **macOS:** AX actions and values for semantic input. Background raw keyboard events require exact AX/native window correlation and the application's internal focused window/control. Named shortcuts use ANSI physical key positions; text uses Unicode events.
+- **Linux:** AT-SPI for semantic actions and editable text. Raw background keys require an unambiguous X11 target and application acceptance of synthetic events. Wayland restrictions are not bypassed.
+
+See [compatibility](COMPATIBILITY.md) for operating limits and [the API](API.md) for result handling. Targeted event delivery is not a universal guarantee about an application's own callbacks or focus side effects.
+
+## Custom executors
+
+The default frontend exposes eight tools. `node server.mjs --native-executor` exposes the lower-level stdio executor contract for operator-managed transports.
+
+`STILLHAND_DEVICES_FILE` selects an operator-owned [device configuration](../examples/devices.json). `STILLHAND_PYTHON` can choose the Linux Python interpreter. Each configured device must represent a different physical desktop. Tools cannot add devices or change the configuration. Pairing, remote credentials and network transport setup are outside this project's scope.
+
+## Interface references
+
+[Microsoft UIA caching](https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/caching-in-ui-automation-clients) · [Win32 messages](https://learn.microsoft.com/en-us/windows/win32/winmsg/about-messages-and-message-queues) · [Apple Accessibility](https://developer.apple.com/documentation/applicationservices/axuielement) · [GNOME AT-SPI](https://docs.gtk.org/atspi2/)

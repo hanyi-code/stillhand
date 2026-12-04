@@ -1,0 +1,9 @@
+{
+  "name": "stillhand",
+  "version": "0.1.0",
+  "description": "Background mouse control and background-preferred window-directed keyboard input with explicit result verification.",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "requires_local_executor": true,
+  "interface": {"displayName": "Stillhand", "shortDescription": "Background desktop automation over MCP", "developerName": "Stillhand contributors", "category": "Developer Tools"}
+}

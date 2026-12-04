@@ -1,0 +1,97 @@
+# MCP API and concurrency
+
+## Discover targets
+
+`devices` reports configured executors and the native adapter's current platform/session/accessibility checks. `windows` lists live window identities. `observe` takes an exact `pid` and `window_id` and returns semantic elements, opaque handles and an `observation_id`.
+
+A fresh observation invalidates prior observations on that device, including those for another window. Handles expire after 60 seconds and are consumed by input. Cached UI content is not a lock on the application.
+
+## Atomic step: perform
+
+Required fields:
+
+| Field | Meaning |
+| --- | --- |
+| `device_id` | Optional configured device; default `local` |
+| `pid`, `window_id` | Actual values returned by discovery |
+| `selector` | Exact `{role, label}` from observed UI; must resolve to one enabled control |
+| `operation` | `click`, `fill` or `scroll` |
+| `value` | Required only for `fill`; replaces the complete value |
+| `direction` | Required only for `scroll`: `up`, `down`, `left`, `right` |
+| `by`, `amount` | Scroll granularity and 1..10 native units; default `line`, 1 |
+| `expect` | Optional bounded native postcondition predicates |
+
+The complete step holds that desktop's queue through observation, unique resolution, one input and feedback. It does not hold a lock while the agent thinks between requests. Separate requests can be submitted concurrently:
+
+```js
+const results = await Promise.all([
+  client.call('perform', {
+    pid: windowA.pid, window_id: windowA.window_id,
+    operation: 'click', selector: buttonObservedInA
+  }),
+  client.call('perform', {
+    pid: windowB.pid, window_id: windowB.window_id,
+    operation: 'fill', selector: inputObservedInB, value: completeText
+  })
+]);
+```
+
+These variables must come from actual discovery and observed controls. On one device the steps serialize. Supplying different `device_id` values allows different physical desktop executors to overlap. Configuring aliases for the same desktop does not create isolation. A shared application may have process-wide modal state: separate windows alone do not provide a business transaction boundary.
+
+Indexed `click`, `fill`, and `scroll` remain available when the caller owns the current observation. Use `perform` when workflows may interleave observations.
+
+## Keyboard
+
+`keyboard` takes an exact `pid`, `window_id` and `operation`:
+
+| Operation | Arguments |
+| --- | --- |
+| `key` | `key`, optional exact `selector` |
+| `shortcut` | `keys` (1..5 key names), optional exact `selector` |
+| `text`, `text_mode: "replace"` | `text` and exact field `selector`; semantic complete-value replacement |
+| `text`, `text_mode: "append"` | `text` and exact field `selector`; requires a known current value |
+| `text`, `text_mode: "insert"` | `text`, up to 4096 characters; no selector, uses that window's current input field |
+
+Each operation observes, uniquely resolves when applicable, dispatches once and returns fresh state while holding the device queue. `expect` is available as in `perform`. Semantic text values are limited to 65536 characters including appended content. There is no lock between separate shortcut and insertion calls: use one workflow per target and inspect current state.
+
+`focus_policy` defaults to `auto`. Both `auto` and `background_only` send only background input on Windows, macOS and Linux. An unavailable background route ends the operation; no refusal, missing capability or timeout automatically escalates to foreground. Explicit `foreground` requires approval for that one keyboard operation. The native executor forwards a separate host consent prompt before activation, restoration or keyboard focus; a session's application-access consent is insufficient. Missing or declined foreground consent returns `FOREGROUND_APPROVAL_REQUIRED` with zero delivered input. Minimized targets remain minimized under the default policy.
+
+Semantic replace/append does not request keyboard focus even under foreground policy. Raw insert/key/shortcut returns requested/actual modes without any automatic foreground fallback. A reported background route is delivery evidence, not proof that an application will never activate itself. Verify on the real OS and application. Focus-based delivery can temporarily activate a target and interfere with human typing; mouse noninterference is a separate contract.
+
+## Outcomes
+
+| Status | Interpretation |
+| --- | --- |
+| `verified` | A specific value, scroll-position or explicit postcondition check passed |
+| `effect_observed` | UI state changed; the agent must confirm the intended outcome |
+| `executed_unverified` | Input returned without sufficient evidence |
+| `postcondition_unsatisfied` | An explicit check failed |
+| `postcondition_unknown` | An explicit check was inconclusive |
+
+`SELECTOR_NOT_UNIQUE`, `STALE_OBSERVATION`, unsupported capabilities and schema errors cause no deliberate input. Input errors, backend timeouts and cancellations after input began can leave effects. They are not permission to replay.
+
+## Request cancellation
+
+Standard MCP notification:
+
+```json
+{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"the-original-request-id"}}
+```
+
+A queued cancelled request is skipped before input (`REQUEST_CANCELLED`). Cancelling after input begins reports `INPUT_RESULT_UNKNOWN`. A native command that has already begun may finish before cancellation is reported. Cancelling a request does not close the service, close other tasks, auto-approve a prompt or restore focus by switching windows. Its pending permission request is cancelled separately.
+
+Connection shutdown closes all work owned by that connection. Ending an executor session can affect the work attached to that session. Nothing provides exactly-once business execution or automatic compensation; after uncertainty, observe and reconcile.
+
+## Boundaries
+
+Normal user activity is allowed. Mouse movement, typing and switching between unrelated windows do not cancel a Stillhand request. The Windows scroll adapter checks whether its target acquires foreground/focus, rather than requiring the entire desktop to stay frozen. Its per-call checks sample before/after; acceptance monitoring must also inspect transient target activation events. If the user takes over the target itself, reconcile ownership before continuing that workflow. Quiet-control acceptance does not prove simultaneous human use.
+
+Mouse tools cannot set foreground delivery or coordinates. `fill` uses a settable value, not keyboard/clipboard injection. Only `keyboard` exposes the focus policy above; it does not enable foreground mouse routes. Operator-owned device configuration is read at startup; tools cannot add devices or change approval policy. No network listener or remote pairing is implemented.
+
+## Native adapters
+
+The default local executor is built from this repository. Application inspection/input first requires host-forwarded session consent tied to the process identity. OS accessibility/event-posting permissions remain required. No missing native capability triggers a fallback to an external control engine.
+
+Windows uses UI Automation and Win32. macOS uses AX actions/value attributes and Core Graphics; background raw keys require the exact target to be the application's internal focused window. Linux uses AT-SPI for semantic actions and editable text; background raw keys require an unambiguous X11 window correlation. Wayland focus/event restrictions are not bypassed. Unsupported routes refuse before input; uncertain effects are never replayed.
+
+Foreground keyboard focus may remain on the approved target; previous focus is not automatically restored. See [platform compatibility](COMPATIBILITY.md) for the distinction between CI checks and application-level verification.

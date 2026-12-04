@@ -1,0 +1,5 @@
+{
+  "devices": [
+    {"id": "local", "command": "node", "args": ["/absolute/path/to/stillhand/server.mjs", "--native-executor"]}
+  ]
+}
