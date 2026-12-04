@@ -24,6 +24,36 @@ class Driver {
 const observe=c=>c.call('observe',{pid:100,window_id:200});
 function fixture(){const driver=new Driver();let time=0;const controller=new BackgroundController([{id:'local',client:driver}],{now:()=>time});return{driver,controller,advance:n=>time+=n};}
 
+test('targeted preparation preserves unique selection and returns a full fresh readback without false effects',async()=>{
+ const {driver,controller}=fixture(),call=driver.call.bind(driver),routes=[];
+ driver.catalog.push({name:'get_target_state'});
+ driver.call=async(name,args)=>{
+  routes.push(name);
+  if(name==='get_window_state'||name==='get_target_state'){
+   const result=await call('get_window_state',args);result.structuredContent.elements[0].label='Stable button';
+   if(name==='get_target_state'){result.structuredContent.selector_scope=args.selector_scope;result.structuredContent.elements=result.structuredContent.elements.filter(e=>e.role===args.selector_scope.role&&e.label===args.selector_scope.label);}
+   return result;
+  }return call(name,args);
+ };
+ const result=await controller.call('perform',{pid:100,window_id:200,operation:'click',selector:{role:'Button',label:'Stable button'}});
+ assert.equal(result.status,'executed_unverified');assert.equal(result.observation.elements.length,5);assert.equal(result.observation.elements_complete,true);
+ assert.equal(routes.filter(n=>n==='get_target_state').length,1);assert.equal(routes.filter(n=>n==='get_window_state').length,1);
+ await controller.close();
+});
+
+test('targeted preparation refuses duplicates, incomplete scopes and mismatched scope echoes before input',async()=>{
+ for(const fault of ['duplicate','truncated','wrong-scope']){
+  const {driver,controller}=fixture(),call=driver.call.bind(driver);driver.catalog.push({name:'get_target_state'});
+  driver.call=async(name,args)=>{
+   if(name!=='get_target_state')return call(name,args);
+   const result=await call('get_window_state',args),state=result.structuredContent;state.selector_scope=fault==='wrong-scope'?{role:'Edit',label:'Other'}:args.selector_scope;
+   state.elements=state.elements.filter(e=>e.role==='Edit');if(fault==='duplicate')state.elements.push({...state.elements[0],element_index:9,element_token:'duplicate'});if(fault==='truncated'){state.truncated=true;state.elements_complete=false;}return result;
+  };
+  await assert.rejects(controller.call('perform',{pid:100,window_id:200,operation:'fill',selector:{role:'Edit',label:'Input'},value:'x'}),/SELECTOR_NOT_UNIQUE|TARGET_SCOPE_INVALID/);
+  assert.equal(driver.calls.some(c=>c.name==='set_value'),false);await controller.close();
+ }
+});
+
 test('click consumes the snapshot and returns a fresh observation',async()=>{
   const{driver,controller}=fixture();const state=await observe(controller);
   const result=await controller.call('click',{observation_id:state.observation_id,element_index:0});

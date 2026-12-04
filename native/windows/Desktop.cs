@@ -66,13 +66,19 @@ class StillhandDesktop {
  static object Cached(AutomationElement e,AutomationProperty property,object fallback){var value=e.GetCachedPropertyValue(property,true);return value==AutomationElement.NotSupported?fallback:value;}
  static bool Flag(AutomationElement e,AutomationProperty property){return (bool)Cached(e,property,false);}
  static string Role(AutomationElement e){return ((ControlType)Cached(e,AutomationElement.ControlTypeProperty,ControlType.Custom)).ProgrammaticName.Replace("ControlType.","");}
- static object Observe(Dictionary<string,object> p){
+ static object Observe(Dictionary<string,object> p,bool targeted=false){
   var clock=Stopwatch.StartNew();var hwnd=Window(p);int pid=Number(p,"pid");
   if(IsIconic(hwnd)){handles.Clear();return new{pid=pid,window_id=hwnd.ToInt64(),snapshot_id="native-"+(++snapshot),elements=new object[0],elements_complete=false,truncated=false,minimized=true};}
   object screenshot;if(p.TryGetValue("include_screenshot",out screenshot)&&(bool)screenshot)Refuse("SCREENSHOT_UNAVAILABLE","This native adapter currently provides structured accessibility observations");
   var root=AutomationElement.FromHandle(hwnd);var cache=new CacheRequest();cache.TreeScope=TreeScope.Element;
   foreach(var property in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty,AutomationElement.IsPasswordProperty,AutomationElement.HasKeyboardFocusProperty,AutomationElement.IsValuePatternAvailableProperty,AutomationElement.IsInvokePatternAvailableProperty,AutomationElement.IsSelectionItemPatternAvailableProperty,AutomationElement.IsScrollPatternAvailableProperty,AutomationElement.IsTogglePatternAvailableProperty,AutomationElement.IsExpandCollapsePatternAvailableProperty,ValuePattern.ValueProperty,SelectionItemPattern.IsSelectedProperty})cache.Add(property);
-  AutomationElementCollection all;using(cache.Activate())all=root.FindAll(TreeScope.Descendants,Automation.ControlViewCondition);
+  Dictionary<string,object> selector=null;Condition condition=Automation.ControlViewCondition;
+  if(targeted){
+   object value;if(!p.TryGetValue("selector_scope",out value)||(selector=value as Dictionary<string,object>)==null)Refuse("SELECTOR_ARGUMENTS","Exact selector scope is required");
+   var field=typeof(ControlType).GetField(Text(selector,"role"));var control=field==null?null:field.GetValue(null) as ControlType;if(control==null)Refuse("SELECTOR_ARGUMENTS","Unknown control role");
+   condition=new AndCondition(condition,new PropertyCondition(AutomationElement.NameProperty,Text(selector,"label")),new PropertyCondition(AutomationElement.ControlTypeProperty,control));
+  }
+  AutomationElementCollection all;using(cache.Activate())all=root.FindAll(TreeScope.Descendants,condition);
   handles.Clear();string sid="native-"+(++snapshot).ToString();string started=Started(pid);int maximum=Math.Min(500,Math.Max(1,Number(p,"max_elements",500)));var elements=new List<Dictionary<string,object>>();
   for(int i=0;i<all.Count&&i<maximum;i++){
    var e=all[i];try{
@@ -90,7 +96,7 @@ class StillhandDesktop {
    }catch(ElementNotAvailableException){}
   }
   if(pendingBackgroundRoot==hwnd){pendingBackgroundRoot=IntPtr.Zero;BackgroundFocusCheck(hwnd,true);}
-  return new{pid=pid,window_id=hwnd.ToInt64(),snapshot_id=sid,elements=elements,elements_complete=all.Count<=maximum,truncated=all.Count>maximum,timing=new{read_ms=clock.ElapsedMilliseconds,scanned=all.Count,returned=elements.Count}};
+  return new{pid=pid,window_id=hwnd.ToInt64(),snapshot_id=sid,elements=elements,selector_scope=selector,elements_complete=all.Count<=maximum,truncated=all.Count>maximum,timing=new{read_ms=clock.ElapsedMilliseconds,scanned=all.Count,returned=elements.Count}};
  }
  static AutomationElement Element(Dictionary<string,object> p,IntPtr root){
   Saved saved;if(!handles.TryGetValue(Text(p,"element_token"),out saved)||saved.root!=root||saved.pid!=Number(p,"pid")||saved.started!=Started(saved.pid))throw new Refusal("STALE_OBSERVATION","Observe the exact window again");
@@ -216,7 +222,7 @@ class StillhandDesktop {
   return new{status=unknown?"unknown":"satisfied"};
  }
  static object Health(){bool interactive=Process.GetCurrentProcess().SessionId!=0&&GetForegroundWindow()!=IntPtr.Zero;bool accessibility;try{accessibility=AutomationElement.RootElement.Current.ProcessId>=0;}catch{accessibility=false;}return new{platform="win32",engine="stillhand-native",overall=interactive&&accessibility?"ok":"failed",checks=new[]{new{name="platform_supported",status="pass"},new{name="session_active",status=interactive?"pass":"fail"},new{name="ax_capability",status=accessibility?"pass":"fail"}}};}
- static object Dispatch(string name,Dictionary<string,object> p){switch(name){case"health_report":return Health();case"describe_window":return Describe(p);case"list_windows":return Windows();case"get_window_state":return Observe(p);case"scroll":return Scroll(p);case"set_value":case"click":return Act(name,p);case"press_key":case"hotkey":case"type_text":return Keyboard(name,p);case"verify_state":return Verify(p);default:throw new Refusal("CAPABILITY_UNAVAILABLE","Unknown native command");}}
+ static object Dispatch(string name,Dictionary<string,object> p){switch(name){case"health_report":return Health();case"describe_window":return Describe(p);case"list_windows":return Windows();case"get_window_state":return Observe(p);case"get_target_state":return Observe(p,true);case"scroll":return Scroll(p);case"set_value":case"click":return Act(name,p);case"press_key":case"hotkey":case"type_text":return Keyboard(name,p);case"verify_state":return Verify(p);default:throw new Refusal("CAPABILITY_UNAVAILABLE","Unknown native command");}}
  [MTAThread] static void Main(){
   SetProcessDpiAwarenessContext(new IntPtr(-4));
   Console.InputEncoding=new UTF8Encoding(false);Console.OutputEncoding=new UTF8Encoding(false);string line;
