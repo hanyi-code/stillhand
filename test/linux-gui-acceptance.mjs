@@ -1,4 +1,4 @@
-import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {fileURLToPath} from 'node:url';
+import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';import {spawn,execFile} from 'node:child_process';import {promisify} from 'node:util';import {fileURLToPath} from 'node:url';
 import {McpClient} from '../lib/mcp-client.mjs';
 if(process.platform!=='linux')throw Error('This acceptance requires Linux and an isolated test desktop.');
 const dir=await fs.mkdtemp(path.join(os.tmpdir(),'stillhand-gtk-')),title='Stillhand acceptance '+path.basename(dir),start=Date.now();
@@ -9,7 +9,18 @@ async function wait(check){for(let n=0;n<200;n++){const state=await telemetry();
 try{
  await wait(s=>s.front_active&&!s.back_active);await client.connect();await client.call('devices');let selected;
  for(let n=0;n<100&&!selected;n++){const list=(await client.call('windows')).structuredContent.windows;selected=list.find(w=>w.pid===child.pid&&w.title===title);if(!selected)await new Promise(r=>setTimeout(r,50));}assert.ok(selected);
- const target={pid:selected.pid,window_id:selected.window_id};await client.call('observe',target);
+ const target={pid:selected.pid,window_id:selected.window_id};let ready;
+ for(let n=0;n<100;n++){ready=(await client.call('observe',target)).structuredContent;if(ready.elements_complete)break;await new Promise(r=>setTimeout(r,50));}
+ if(!ready.elements_complete){
+  const probe=await promisify(execFile)(process.env.STILLHAND_PYTHON??'/usr/bin/python3',['-c',`import importlib.util,json,sys
+spec=importlib.util.spec_from_file_location('adapter',sys.argv[1]);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);e=m.Desktop();errors=[];capture=e.snapshot_row
+def row(*args,**kwargs):
+ try:return capture(*args,**kwargs)
+ except Exception as error:errors.append(type(error).__name__+': '+str(error));raise
+e.snapshot_row=row
+w=next(w for w in e.list_windows()['windows'] if w['pid']==int(sys.argv[2]) and w['title']==sys.argv[3]);r=e.observe(w);print(json.dumps(dict(complete=r['elements_complete'],elements=len(r['elements']),errors=errors)))`,fileURLToPath(new URL('../native/linux/desktop.py',import.meta.url)),String(child.pid),title],{timeout:20000});
+  throw Error('Fixture accessibility readiness failed: '+probe.stdout.trim());
+ }
  for(const spec of [
   {operation:'fill',selector:{role:'Edit',label:'Input'},value:'后台中文',check:s=>s.value==='后台中文',scope:'control'},
   {operation:'click',selector:{role:'Button',label:'Counter'},check:s=>s.clicks===1,scope:'window'},
