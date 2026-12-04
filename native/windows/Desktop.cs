@@ -144,7 +144,7 @@ class StillhandDesktop {
  }
  static void BackgroundFocusCheck(IntPtr root,bool wasBackground){if(wasBackground&&Root(GetForegroundWindow())==root)throw new Exception("INPUT_RESULT_UNKNOWN: background target acquired foreground; inspect before further input");}
  static string ClassName(IntPtr h){var text=new StringBuilder(256);GetClassName(h,text,text.Capacity);return text.ToString();}
- static bool BrowserWindow(IntPtr root){string cls=ClassName(root);return cls.StartsWith("Chrome_",StringComparison.Ordinal)||cls=="MozillaWindowClass";}
+ static bool BrowserWindow(IntPtr root){uint pid;GetWindowThreadProcessId(root,out pid);string name=Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant();return name=="chrome"||name=="chromium"||name=="msedge"||name=="firefox";}
  static object Act(string name,Dictionary<string,object> p){
   IntPtr root=Window(p);if(IsIconic(root)||!IsWindowVisible(root))Refuse("WINDOW_MINIMIZED","Silent actions do not restore or show windows");if(BrowserWindow(root))Refuse("BROWSER_CHANNEL_REQUIRED","Use browser_tabs, browser_observe and browser_action for browser pages. Native page input is not a silent route; no input sent");var e=Element(p,root);bool background=Root(GetForegroundWindow())!=root;object pattern;
   if(name=="set_value"){
