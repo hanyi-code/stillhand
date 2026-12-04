@@ -20,6 +20,7 @@ Required fields:
 | `direction` | Required only for `scroll`: `up`, `down`, `left`, `right` |
 | `by`, `amount` | Scroll granularity and 1..10 native units; default `line`, 1 |
 | `expect` | Optional bounded native postcondition predicates |
+| `readback` | `window` (default) or `target`; requests the feedback scope described below |
 
 The complete step holds that desktop's queue through observation, unique resolution, one input and feedback. It does not hold a lock while the agent thinks between requests. Separate requests can be submitted concurrently:
 
@@ -39,6 +40,14 @@ const results = await Promise.all([
 These variables must come from actual discovery and observed controls. On one device the steps serialize. Supplying different `device_id` values allows different physical desktop executors to overlap. Configuring aliases for the same desktop does not create isolation. A shared application may have process-wide modal state: separate windows alone do not provide a business transaction boundary.
 
 Indexed `click`, `fill`, and `scroll` remain available when the caller owns the current observation. Use `perform` when workflows may interleave observations.
+
+## Feedback scope
+
+The default `readback: "window"` returns a fresh window observation. For known controls that remain in the same view, `readback: "target"` requests a fresh observation of that exact control after input. It retains the control's semantic fields and verifies filled values or native scroll position without another full-window scan.
+
+An observation with `scope: "control"` contains one control and always has `elements_complete: false`: it cannot prove that another control is absent or describe a new page. Use `observe` or window readback after navigation, dialogs or any transition that needs a new view. Readback does not by itself prove a click completed the user's task.
+
+Windows supports target readback for control actions and semantic keyboard replace/append. Raw keys, shortcuts, insertion and adapters without this capability retain full-window readback. If the original control disappears, the native adapter may return fresh window state instead. Inspect the returned `scope`. Explicit `expect` checks keep their full verification path and return refreshed window state.
 
 ## Keyboard
 

@@ -24,6 +24,33 @@ class Driver {
 const observe=c=>c.call('observe',{pid:100,window_id:200});
 function fixture(){const driver=new Driver();let time=0;const controller=new BackgroundController([{id:'local',client:driver}],{now:()=>time});return{driver,controller,advance:n=>time+=n};}
 
+test('target readback refreshes the selected control and explicitly marks incomplete window state',async()=>{
+ const {driver,controller}=fixture(),call=driver.call.bind(driver);driver.catalog.push({name:'get_control_state'});
+ driver.call=async(name,args)=>{if(name!=='get_control_state')return call(name,args);driver.calls.push({name,args});const result=await call('get_window_state',args);result.structuredContent.scope='control';result.structuredContent.source_element_token=args.element_token;result.structuredContent.elements_complete=false;result.structuredContent.elements=result.structuredContent.elements.filter(e=>e.element_index===Number(args.element_token.split(':').at(-1)));return result;};
+ try{const result=await controller.call('perform',{pid:100,window_id:200,operation:'fill',selector:{role:'Edit',label:'Input'},value:'中文',readback:'target'});
+  assert.equal(result.status,'verified');assert.equal(result.observation.scope,'control');assert.equal(result.observation.elements_complete,false);assert.equal(result.observation.elements.length,1);assert.equal(result.observation.elements[0].value,'中文');assert.equal(driver.calls.filter(x=>x.name==='get_control_state').length,1);
+ }finally{await controller.close();}
+});
+
+test('target readback uses full state on unsupported adapters and preserves explicit verification',async()=>{
+ const {driver,controller}=fixture();driver.verify='satisfied';
+ try{const result=await controller.call('perform',{pid:100,window_id:200,operation:'fill',selector:{role:'Edit',label:'Input'},value:'中文',readback:'target',expect:[{window:{exists:true}}]});assert.equal(result.status,'verified');assert.equal(result.observation.scope,'window');assert.equal(result.observation.elements.length,5);assert.equal(driver.calls.filter(x=>x.name==='verify_state').length,1);}finally{await controller.close();}
+});
+
+test('invalid target readback never becomes verification and input is not replayed',async()=>{
+ for(const fault of ['token','complete','multiple','scope']){
+  const {driver,controller}=fixture(),call=driver.call.bind(driver);driver.catalog.push({name:'get_control_state'});
+  driver.call=async(name,args)=>{if(name!=='get_control_state')return call(name,args);const r=await call('get_window_state',args),s=r.structuredContent;s.scope=fault==='scope'?'unknown':'control';s.source_element_token=fault==='token'?'other':args.element_token;s.elements_complete=fault==='complete';s.elements=s.elements.filter(e=>e.role==='Edit');if(fault==='multiple')s.elements.push({...s.elements[0]});return r;};
+  try{await assert.rejects(controller.call('perform',{pid:100,window_id:200,operation:'fill',selector:{role:'Edit',label:'Input'},value:'one input',readback:'target'}),/CONTROL_SCOPE_INVALID/);assert.equal(driver.calls.filter(c=>c.name==='set_value').length,1);}finally{await controller.close();}
+ }
+});
+
+test('native target readback preserves explicit verification and full refreshed result',async()=>{
+ const {driver,controller}=fixture(),call=driver.call.bind(driver);driver.catalog.push({name:'get_control_state'});driver.verify='satisfied';
+ driver.call=async(name,args)=>{if(name!=='get_control_state')return call(name,args);const r=await call('get_window_state',args);Object.assign(r.structuredContent,{scope:'control',source_element_token:args.element_token,elements_complete:false,elements:r.structuredContent.elements.filter(e=>e.role==='Edit')});return r;};
+ try{const r=await controller.call('perform',{pid:100,window_id:200,operation:'fill',selector:{role:'Edit',label:'Input'},value:'verified',readback:'target',expect:[{window:{exists:true}}]});assert.equal(r.status,'verified');assert.equal(r.observation.scope,'window');assert.equal(r.observation.elements.length,5);}finally{await controller.close();}
+});
+
 test('targeted preparation preserves unique selection and returns a full fresh readback without false effects',async()=>{
  const {driver,controller}=fixture(),call=driver.call.bind(driver),routes=[];
  driver.catalog.push({name:'get_target_state'});

@@ -22,6 +22,8 @@ Windows window-scoped keyboard requests without a control selector rely on dispa
 
 ## Input routes
 
+Windows can read back an exact observed control through its opaque token after input. It rechecks window/process identity and control ownership, refreshes semantic fields, and returns explicit control scope with incomplete window state. The adapter falls back to a fresh window observation if the control is no longer available. Other adapters continue to return window state.
+
 - **Windows:** structured UI Automation targets with admitted native message routes for background controls. Chrome web controls use the exact renderer HWND. Native list boxes use viewport-index messages in the persistent helper; page scrolling requires fixed item heights and multi-column/horizontal list routes are refused. Generic providers without an admitted silent route are refused in the background. Explorer UIItemsView scrolling uses native wheel notches (`by: "line"`); page granularity is not supported on that route.
 - **macOS:** AX actions and values for semantic input. Background raw keyboard events require exact AX/native window correlation and the application's internal focused window/control. Named shortcuts use ANSI physical key positions; text uses Unicode events.
 - **Linux:** AT-SPI for semantic actions and editable text. Raw background keys require an unambiguous X11 target and application acceptance of synthetic events. Wayland restrictions are not bypassed.

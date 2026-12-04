@@ -66,12 +66,28 @@ class StillhandDesktop {
  static object Cached(AutomationElement e,AutomationProperty property,object fallback){var value=e.GetCachedPropertyValue(property,true);return value==AutomationElement.NotSupported?fallback:value;}
  static bool Flag(AutomationElement e,AutomationProperty property){return (bool)Cached(e,property,false);}
  static string Role(AutomationElement e){return ((ControlType)Cached(e,AutomationElement.ControlTypeProperty,ControlType.Custom)).ProgrammaticName.Replace("ControlType.","");}
+ static CacheRequest SnapshotCache(){var cache=new CacheRequest();cache.TreeScope=TreeScope.Element;
+  foreach(var property in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty,AutomationElement.IsPasswordProperty,AutomationElement.HasKeyboardFocusProperty,AutomationElement.IsValuePatternAvailableProperty,AutomationElement.IsInvokePatternAvailableProperty,AutomationElement.IsSelectionItemPatternAvailableProperty,AutomationElement.IsScrollPatternAvailableProperty,AutomationElement.IsTogglePatternAvailableProperty,AutomationElement.IsExpandCollapsePatternAvailableProperty,ValuePattern.ValueProperty,SelectionItemPattern.IsSelectedProperty})cache.Add(property);
+  return cache;
+ }
+ static Dictionary<string,object> SnapshotRow(AutomationElement e,int i,string token){
+    string role=Role(e);var actions=new List<string>();
+    if(Flag(e,AutomationElement.IsInvokePatternAvailableProperty))actions.Add("invoke");
+    if(Flag(e,AutomationElement.IsSelectionItemPatternAvailableProperty)||Flag(e,AutomationElement.IsTogglePatternAvailableProperty)||Flag(e,AutomationElement.IsExpandCollapsePatternAvailableProperty))actions.Add("press");
+    if(Flag(e,AutomationElement.IsValuePatternAvailableProperty))actions.Add("set_value");
+    if(Flag(e,AutomationElement.IsScrollPatternAvailableProperty))actions.Add("scroll");
+    if(role=="Edit"||role=="Text"||role=="Document")actions.Add("text");
+    var item=new Dictionary<string,object>{{"element_index",i},{"element_token",token},{"role",role},{"label",Cached(e,AutomationElement.NameProperty,"")},{"enabled",Flag(e,AutomationElement.IsEnabledProperty)},{"offscreen",Flag(e,AutomationElement.IsOffscreenProperty)},{"focused",Flag(e,AutomationElement.HasKeyboardFocusProperty)},{"actions",actions}};
+    var frame=(System.Windows.Rect)Cached(e,AutomationElement.BoundingRectangleProperty,System.Windows.Rect.Empty);if(!frame.IsEmpty)item["frame"]=new{x=frame.X,y=frame.Y,w=frame.Width,h=frame.Height};
+    if(Flag(e,AutomationElement.IsValuePatternAvailableProperty)&&!Flag(e,AutomationElement.IsPasswordProperty))item["value"]=Cached(e,ValuePattern.ValueProperty,"");
+    if(Flag(e,AutomationElement.IsSelectionItemPatternAvailableProperty))item["selected"]=Cached(e,SelectionItemPattern.IsSelectedProperty,false);
+    return item;
+ }
  static object Observe(Dictionary<string,object> p,bool targeted=false){
   var clock=Stopwatch.StartNew();var hwnd=Window(p);int pid=Number(p,"pid");
-  if(IsIconic(hwnd)){handles.Clear();return new{pid=pid,window_id=hwnd.ToInt64(),snapshot_id="native-"+(++snapshot),elements=new object[0],elements_complete=false,truncated=false,minimized=true};}
+  if(IsIconic(hwnd)){handles.Clear();return new{pid=pid,window_id=hwnd.ToInt64(),snapshot_id="native-"+(++snapshot),scope="window",elements=new object[0],elements_complete=false,truncated=false,minimized=true};}
   object screenshot;if(p.TryGetValue("include_screenshot",out screenshot)&&(bool)screenshot)Refuse("SCREENSHOT_UNAVAILABLE","This native adapter currently provides structured accessibility observations");
-  var root=AutomationElement.FromHandle(hwnd);var cache=new CacheRequest();cache.TreeScope=TreeScope.Element;
-  foreach(var property in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty,AutomationElement.IsPasswordProperty,AutomationElement.HasKeyboardFocusProperty,AutomationElement.IsValuePatternAvailableProperty,AutomationElement.IsInvokePatternAvailableProperty,AutomationElement.IsSelectionItemPatternAvailableProperty,AutomationElement.IsScrollPatternAvailableProperty,AutomationElement.IsTogglePatternAvailableProperty,AutomationElement.IsExpandCollapsePatternAvailableProperty,ValuePattern.ValueProperty,SelectionItemPattern.IsSelectedProperty})cache.Add(property);
+  var root=AutomationElement.FromHandle(hwnd);var cache=SnapshotCache();
   Dictionary<string,object> selector=null;Condition condition=Automation.ControlViewCondition;
   if(targeted){
    object value;if(!p.TryGetValue("selector_scope",out value)||(selector=value as Dictionary<string,object>)==null)Refuse("SELECTOR_ARGUMENTS","Exact selector scope is required");
@@ -82,21 +98,27 @@ class StillhandDesktop {
   handles.Clear();string sid="native-"+(++snapshot).ToString();string started=Started(pid);int maximum=Math.Min(500,Math.Max(1,Number(p,"max_elements",500)));var elements=new List<Dictionary<string,object>>();
   for(int i=0;i<all.Count&&i<maximum;i++){
    var e=all[i];try{
-    string role=Role(e),token=sid+":"+i;var actions=new List<string>();
-    if(Flag(e,AutomationElement.IsInvokePatternAvailableProperty))actions.Add("invoke");
-    if(Flag(e,AutomationElement.IsSelectionItemPatternAvailableProperty)||Flag(e,AutomationElement.IsTogglePatternAvailableProperty)||Flag(e,AutomationElement.IsExpandCollapsePatternAvailableProperty))actions.Add("press");
-    if(Flag(e,AutomationElement.IsValuePatternAvailableProperty))actions.Add("set_value");
-    if(Flag(e,AutomationElement.IsScrollPatternAvailableProperty))actions.Add("scroll");
-    if(role=="Edit"||role=="Text"||role=="Document")actions.Add("text");
-    var item=new Dictionary<string,object>{{"element_index",i},{"element_token",token},{"role",role},{"label",Cached(e,AutomationElement.NameProperty,"")},{"enabled",Flag(e,AutomationElement.IsEnabledProperty)},{"offscreen",Flag(e,AutomationElement.IsOffscreenProperty)},{"focused",Flag(e,AutomationElement.HasKeyboardFocusProperty)},{"actions",actions}};
-    var frame=(System.Windows.Rect)Cached(e,AutomationElement.BoundingRectangleProperty,System.Windows.Rect.Empty);if(!frame.IsEmpty)item["frame"]=new{x=frame.X,y=frame.Y,w=frame.Width,h=frame.Height};
-    if(Flag(e,AutomationElement.IsValuePatternAvailableProperty)&&!Flag(e,AutomationElement.IsPasswordProperty))item["value"]=Cached(e,ValuePattern.ValueProperty,"");
-    if(Flag(e,AutomationElement.IsSelectionItemPatternAvailableProperty))item["selected"]=Cached(e,SelectionItemPattern.IsSelectedProperty,false);
+    string token=sid+":"+i;var item=SnapshotRow(e,i,token);
     elements.Add(item);handles[token]=new Saved{element=e,root=hwnd,pid=pid,started=started};
    }catch(ElementNotAvailableException){}
   }
   if(pendingBackgroundRoot==hwnd){pendingBackgroundRoot=IntPtr.Zero;BackgroundFocusCheck(hwnd,true);}
-  return new{pid=pid,window_id=hwnd.ToInt64(),snapshot_id=sid,elements=elements,selector_scope=selector,elements_complete=all.Count<=maximum,truncated=all.Count>maximum,timing=new{read_ms=clock.ElapsedMilliseconds,scanned=all.Count,returned=elements.Count}};
+  return new{pid=pid,window_id=hwnd.ToInt64(),snapshot_id=sid,scope=targeted?"selector":"window",elements=elements,selector_scope=selector,elements_complete=all.Count<=maximum,truncated=all.Count>maximum,timing=new{read_ms=clock.ElapsedMilliseconds,scanned=all.Count,returned=elements.Count}};
+ }
+ static object ReadControl(Dictionary<string,object> p){
+  var clock=Stopwatch.StartNew();var root=Window(p);int pid=Number(p,"pid");string source=Text(p,"element_token");Saved saved;
+  if(!handles.TryGetValue(source,out saved)||saved.root!=root||saved.pid!=pid||saved.started!=Started(pid))Refuse("STALE_OBSERVATION","Observe the exact window again");
+  if(IsIconic(root))return Observe(p);
+  try{
+   var cache=SnapshotCache();cache.Add(AutomationElement.NativeWindowHandleProperty);var element=saved.element.GetUpdatedCache(cache);
+   var child=new IntPtr((int)Cached(element,AutomationElement.NativeWindowHandleProperty,0));bool belongs=child!=IntPtr.Zero&&Root(child)==root;
+   if(!belongs){var expected=AutomationElement.FromHandle(root);var current=element;for(int i=0;i<64&&current!=null;i++){if(current.Equals(expected)){belongs=true;break;}current=TreeWalker.RawViewWalker.GetParent(current);}}
+   if(!belongs)return Observe(p);Window(p);
+   string sid="native-"+(++snapshot).ToString(),token=sid+":0";var item=SnapshotRow(element,0,token);
+   handles.Clear();handles[token]=new Saved{element=element,root=root,pid=pid,started=saved.started};
+   if(pendingBackgroundRoot==root){pendingBackgroundRoot=IntPtr.Zero;BackgroundFocusCheck(root,true);}
+   return new{pid=pid,window_id=root.ToInt64(),snapshot_id=sid,scope="control",source_element_token=source,elements=new[]{item},elements_complete=false,truncated=false,timing=new{read_ms=clock.ElapsedMilliseconds,scanned=1,returned=1}};
+  }catch(ElementNotAvailableException){return Observe(p);}
  }
  static AutomationElement Element(Dictionary<string,object> p,IntPtr root){
   Saved saved;if(!handles.TryGetValue(Text(p,"element_token"),out saved)||saved.root!=root||saved.pid!=Number(p,"pid")||saved.started!=Started(saved.pid))throw new Refusal("STALE_OBSERVATION","Observe the exact window again");
@@ -222,7 +244,7 @@ class StillhandDesktop {
   return new{status=unknown?"unknown":"satisfied"};
  }
  static object Health(){bool interactive=Process.GetCurrentProcess().SessionId!=0&&GetForegroundWindow()!=IntPtr.Zero;bool accessibility;try{accessibility=AutomationElement.RootElement.Current.ProcessId>=0;}catch{accessibility=false;}return new{platform="win32",engine="stillhand-native",overall=interactive&&accessibility?"ok":"failed",checks=new[]{new{name="platform_supported",status="pass"},new{name="session_active",status=interactive?"pass":"fail"},new{name="ax_capability",status=accessibility?"pass":"fail"}}};}
- static object Dispatch(string name,Dictionary<string,object> p){switch(name){case"health_report":return Health();case"describe_window":return Describe(p);case"list_windows":return Windows();case"get_window_state":return Observe(p);case"get_target_state":return Observe(p,true);case"scroll":return Scroll(p);case"set_value":case"click":return Act(name,p);case"press_key":case"hotkey":case"type_text":return Keyboard(name,p);case"verify_state":return Verify(p);default:throw new Refusal("CAPABILITY_UNAVAILABLE","Unknown native command");}}
+ static object Dispatch(string name,Dictionary<string,object> p){switch(name){case"health_report":return Health();case"describe_window":return Describe(p);case"list_windows":return Windows();case"get_window_state":return Observe(p);case"get_target_state":return Observe(p,true);case"get_control_state":return ReadControl(p);case"scroll":return Scroll(p);case"set_value":case"click":return Act(name,p);case"press_key":case"hotkey":case"type_text":return Keyboard(name,p);case"verify_state":return Verify(p);default:throw new Refusal("CAPABILITY_UNAVAILABLE","Unknown native command");}}
  [MTAThread] static void Main(){
   SetProcessDpiAwarenessContext(new IntPtr(-4));
   Console.InputEncoding=new UTF8Encoding(false);Console.OutputEncoding=new UTF8Encoding(false);string line;
