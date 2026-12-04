@@ -10,7 +10,7 @@ Stillhand includes native adapters for Windows, macOS and Linux. Input routes de
 
 ## Window and focus behavior
 
-Default operations do not deliberately activate, show or restore a target window to make it accessible. Minimized, hidden or unavailable controls may be refused. Keyboard `auto` and `background_only` never escalate to foreground. Explicit foreground keyboard input requires separate approval for that operation.
+Default operations do not deliberately activate, show or restore a target window to make it accessible. Minimized, hidden or unavailable controls may be refused. Keyboard `auto` and `background_only` never escalate to foreground. Explicit foreground keyboard input is available only when the authorized task permits focus. Optional `prompt` policy additionally asks for that operation.
 
 Accessibility providers and application callbacks can have their own side effects, including opening dialogs or changing focus. An unexpected effect must be inspected; uncertain input is not retried automatically. Avoid simultaneous human and agent edits to the same application or shared dialog.
 

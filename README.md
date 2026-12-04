@@ -9,15 +9,15 @@ Stillhand lets an MCP client discover application windows, inspect controls, cli
 ## Background by default
 
 - Mouse actions use targeted background routes without moving the system pointer.
-- Default keyboard input stays in the background. Foreground input requires separate consent for that one operation.
+- Default keyboard input stays in the background. Foreground input must be explicitly selected within the authorized task; it is never an automatic fallback.
 - Hidden or minimized windows are not automatically shown or restored to expose a target.
-- Application access requires session consent. Unavailable background routes stop with a reason; uncertain input is never automatically replayed.
+- Task authorization is delegated to the trusted MCP host, without extra application/action prompts by default. Unavailable background routes stop with a reason; uncertain input is never automatically replayed.
 
 Control availability depends on the application, desktop session and OS permissions. Support for an operating system does not imply compatibility with every application. See [platform compatibility](docs/COMPATIBILITY.md).
 
 ## Getting started
 
-Requires **Node.js 22+**, an interactive desktop session and an MCP client supporting **stdio and elicitation** for application approvals.
+Requires **Node.js 22+**, an interactive desktop session and a trusted MCP client supporting **stdio**.
 
 | Platform | Native prerequisites |
 | --- | --- |
@@ -45,7 +45,7 @@ Add the service to your MCP client's configuration, replacing the script path wi
 }
 ```
 
-Use your client's configuration format and restart or reload its MCP connection. Start with `devices`, then `windows` and `observe`. Review the application approval before allowing input. A host that cannot forward approval prompts cannot authorize application access.
+Use your client's configuration format and restart or reload its MCP connection. Start with `devices`, then `windows` and `observe`. Run only tasks you have authorized through that client. Set `STILLHAND_APPROVAL_POLICY=prompt` for additional application and foreground-operation prompts; this optional mode requires MCP elicitation support.
 
 The optional [Stillhand skill](skills/stillhand/SKILL.md) describes the agent workflow. The [native adapter guide](docs/NATIVE.md) covers prerequisites, permissions and custom executor configuration.
 

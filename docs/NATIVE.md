@@ -1,6 +1,6 @@
 # Native adapters
 
-Stillhand's MCP server forwards application consent, serializes each desktop's operations and communicates with platform helpers over private stdio. The default local adapter is built from this repository.
+Stillhand's MCP server serializes each desktop's operations and communicates with platform helpers over private stdio. The default local adapter is built from this repository.
 
 | Platform | Helper | System interfaces |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Use Node.js 22+ and an interactive desktop session. Windows needs the system .NE
 
 Windows and macOS helpers are compiled on first use and cached using a source digest. Linux loads system bindings. Missing prerequisites are reported; helpers are not downloaded and OS permissions are not granted automatically.
 
-Application observation and input require consent forwarded through the MCP host, scoped to the process identity and connection. Foreground keyboard delivery requires separate consent for each operation. OS permissions and desktop-session restrictions remain in effect.
+By default, `STILLHAND_APPROVAL_POLICY=task` delegates task authorization to the trusted MCP host, without extra application/action prompts. Set it to `prompt` to require additional process-scoped application consent and consent for every explicit foreground keyboard operation. Tools cannot change this policy. Target ownership, OS permissions and silent defaults remain enforced under either policy. Custom executors keep their own host-forwarded permission requests.
 
 ## Input routes
 
