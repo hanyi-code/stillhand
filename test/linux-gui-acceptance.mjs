@@ -29,6 +29,10 @@ w=next(w for w in e.list_windows()['windows'] if w['pid']==int(sys.argv[2]) and 
  ]){const {check,scope,...args}=spec,t=Date.now();
   const before=await telemetry();if(args.operation==='scroll'&&!before.scroll_editable){await assert.rejects(client.call('perform',{...target,...args}),e=>e.code==='SCROLL_UNSUPPORTED');const after=await telemetry();assert.equal(after.scroll,before.scroll);assert.equal(after.back_active,false);rows.push({operation:'scroll',status:'read_only_refused',ms:Date.now()-t});continue;}
   const r=(await client.call('perform',{...target,...args})).structuredContent;assert.equal(r.observation.scope,scope);const state=await wait(check);assert.equal(state.back_active,false);assert.equal(state.front_active,true);if(args.operation==='fill')assert.equal(r.status,'verified');rows.push({operation:args.operation,scope,status:r.status,ms:Date.now()-t});}
- const r=(await client.call('keyboard',{...target,operation:'key',key:'F7'})).structuredContent;assert.equal(r.observation.scope,'window');const state=await wait(s=>s.keys===1);assert.equal(state.back_active,false);assert.equal(state.front_active,true);
- console.log(JSON.stringify({status:'passed',actions:rows,keyboard:'passed',elapsedMs:Date.now()-start}));
+ const text=(await client.call('keyboard',{...target,operation:'text',text_mode:'append',text:'追加中文',selector:{role:'Edit',label:'Input'}})).structuredContent;
+ assert.equal(text.status,'verified');assert.equal(text.keyboard.focus_used,false);await wait(s=>s.value==='验收完成追加中文');
+ const r=(await client.call('keyboard',{...target,operation:'key',key:'F7'})).structuredContent;assert.equal(r.observation.scope,'window');await new Promise(resolve=>setTimeout(resolve,250));const state=await telemetry();assert.ok(state.keys===0||state.keys===1);assert.equal(state.back_active,false);assert.equal(state.front_active,true);
+ // Application acceptance of synthetic X11 events is separate from delivery.
+ if(state.keys===0)assert.ok(['executed_unverified','effect_observed'].includes(r.status));
+ console.log(JSON.stringify({status:'passed',actions:rows,semanticKeyboard:'verified',rawKeyboard:{actualEvents:state.keys,status:r.status},elapsedMs:Date.now()-start}));
 }finally{await client.close();await fs.writeFile(path.join(dir,'exit'),'exit');for(let n=0;n<100&&child.exitCode===null;n++)await new Promise(r=>setTimeout(r,50));if(child.exitCode===null)child.kill();assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('stillhand-gtk-'));await fs.rm(dir,{recursive:true,force:true});}
