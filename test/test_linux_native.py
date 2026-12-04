@@ -50,7 +50,7 @@ class NativeLinuxTests(unittest.TestCase):
         self.window = Item('frame', 'Window', [self.button, self.entry])
         desktop = Item('desktop', 'Desktop', [Item('application', 'App', [self.window])])
         flags = ['ENABLED', 'ACTIVE', 'SELECTED', 'FOCUSED', 'ICONIFIED', 'EDITABLE', 'VERTICAL', 'HORIZONTAL']
-        api = type('Api', (), {'StateType': type('StateType', (), {key:key for key in flags}), 'get_desktop': staticmethod(lambda index:desktop)})
+        api = type('Api', (), {'StateType': type('StateType', (), {key:key for key in flags}), 'get_desktop': staticmethod(lambda index:desktop), 'Text':type('Text', (), {'get_text':staticmethod(Item.get_text)})})
         self.engine = object.__new__(native.Desktop)
         self.engine.api, self.engine.error = api, None
         self.engine.windows, self.engine.tokens, self.engine.snapshot, self.engine.window_serial = {}, {}, 0, 0
@@ -98,6 +98,12 @@ class NativeLinuxTests(unittest.TestCase):
         self.assertNotIn('value', field)
         result = self.engine.read_control(dict(self.target, element_token=field['element_token']))
         self.assertNotIn('value', result['elements'][0])
+
+    def test_text_interface_is_not_shadowed_by_accessible_get_text(self):
+        self.entry.get_text = lambda: self.entry
+        result = self.engine.observe(self.target)
+        self.assertTrue(result['elements_complete'])
+        self.assertEqual(next(row['value'] for row in result['elements'] if row['label'] == 'Input'), 'AB')
 
     def test_control_readback_invalidates_cached_accessibility_metadata(self):
         token = self.token('Input')

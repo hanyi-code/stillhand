@@ -228,13 +228,13 @@ class Desktop:
         if editable:
             actions.append('set_value')
         value = item.get_value_iface() if role_name == 'scroll bar' else None
-        if value:
+        if value and state('EDITABLE'):
             actions.append('scroll')
         row = dict(element_index=index, element_token=token, role=ROLES.get(role_name, 'Group'),
                    label=(item.get_name() or '') if label is None else label, enabled=state('ENABLED'),
                    selected=state('SELECTED'), focused=state('FOCUSED'), actions=actions)
         if text and role_name in ('text', 'entry'):
-            row['value'] = text.get_text(0, min(text.get_character_count(), 65536))
+            row['value'] = self.api.Text.get_text(text, 0, min(text.get_character_count(), 65536))
         component = item.get_component_iface()
         if component:
             rect = component.get_extents(self.api.CoordType.SCREEN)
@@ -356,7 +356,7 @@ class Desktop:
                 raise RuntimeError('INPUT_RESULT_UNKNOWN: AT-SPI text replacement was not confirmed.')
         elif name == 'scroll':
             value = item.get_value_iface()
-            if not value or item.get_role_name().lower() != 'scroll bar':
+            if not value or item.get_role_name().lower() != 'scroll bar' or not self.state(item, 'EDITABLE'):
                 refuse('SCROLL_UNSUPPORTED', 'Select a writable native scroll bar.')
             vertical = args['direction'] in ('up', 'down')
             if not self.state(item, 'VERTICAL' if vertical else 'HORIZONTAL'):
