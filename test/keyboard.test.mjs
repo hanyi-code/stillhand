@@ -57,6 +57,34 @@ class Driver {
     return{structuredContent:{delivery:{mode:'background',delivered_count:1}}};
   }
 }
+
+test('identity-checked window keys keep full readback, invalidate old tokens and do not infer an effect from a missing baseline',async()=>{
+ const d=new Driver(),c=new BackgroundController([{id:'local',client:d}]);d.keyboardChecksWindowIdentity=true;
+ const old=await c.call('observe',{pid:11,window_id:22});d.calls=[];const call=d.call.bind(d);
+ d.call=async(name,args)=>{if(name==='press_key')d.value='changed';return call(name,args);};
+ try{const result=await c.call('keyboard',{pid:11,window_id:22,operation:'key',key:'F7'});
+  assert.equal(d.calls.filter(x=>x.name==='get_window_state').length,1);assert.equal(result.status,'executed_unverified');assert.equal(result.observation.elements[0].value,'changed');assert.equal(d.calls.filter(x=>x.name==='press_key').length,1);
+  await assert.rejects(c.call('fill',{observation_id:old.observation_id,element_index:1,value:'stale'}),/STALE_OBSERVATION/);
+ }finally{await c.close();}
+});
+
+test('identity-checked window key failures leave old observations unusable and are not replayed',async()=>{
+ const d=new Driver(),c=new BackgroundController([{id:'local',client:d}]);d.keyboardChecksWindowIdentity=true;const call=d.call.bind(d);let keys=0;
+ d.call=async(name,args)=>{if(name==='press_key'){keys++;throw Error('INPUT_RESULT_UNKNOWN');}return call(name,args);};
+ try{const old=await c.call('observe',{pid:11,window_id:22});await assert.rejects(c.call('keyboard',{pid:11,window_id:22,operation:'key',key:'F7'}),/INPUT_RESULT_UNKNOWN/);
+  await assert.rejects(c.call('fill',{observation_id:old.observation_id,element_index:1,value:'stale'}),/STALE_OBSERVATION/);assert.equal(keys,1);
+ }finally{await c.close();}
+});
+
+test('identity-checked window keys still use explicit postconditions and refresh returned state',async()=>{
+ for(const outcome of ['satisfied','unsatisfied','unknown']){
+  const d=new Driver(),c=new BackgroundController([{id:'local',client:d}]);d.keyboardChecksWindowIdentity=true;d.catalog.push({name:'verify_state'});const call=d.call.bind(d);
+  d.call=async(name,args)=>name==='verify_state'?{structuredContent:{status:outcome}}:call(name,args);
+  try{const result=await c.call('keyboard',{pid:11,window_id:22,operation:'key',key:'F7',expect:[{window:{exists:true}}]});
+   assert.equal(result.status,outcome==='satisfied'?'verified':outcome==='unsatisfied'?'postcondition_unsatisfied':'postcondition_unknown');assert.equal(d.calls.filter(x=>x.name==='get_window_state').length,2);assert.equal(result.observation.elements.length,1);
+  }finally{await c.close();}
+ }
+});
 test('semantic keyboard text replacement/append verifies values without requesting focus',async()=>{
   const d=new Driver(),c=new BackgroundController([{id:'local',client:d}]);
   try{
