@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Keep browser discovery available when another browser profile disconnects, without replaying requests or suppressing cancellation.
+
 ## 0.3.1
 
 - Add a browser companion for Chrome, Edge and Firefox, with authenticated local Native Messaging and frame-scoped page actions.
