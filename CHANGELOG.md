@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0
+## 0.3.1
 
 - Add a browser companion for Chrome, Edge and Firefox, with authenticated local Native Messaging and frame-scoped page actions.
 - Verify text replacement and scroll displacement without selecting tabs or activating browser windows; retain stale-document and cancellation protections.
