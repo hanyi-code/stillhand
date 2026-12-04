@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5
+
+- Add optional target-control readback for Windows control actions and semantic text input while retaining full-window readback by default.
+- Mark observation scope explicitly; scoped results never claim window completeness. Preserve full postcondition verification and fresh window fallback when a control disappears.
+
 ## 0.1.4
 
 - Avoid redundant control-tree preparation for window-scoped Windows keys when the native adapter validates the window at dispatch.
