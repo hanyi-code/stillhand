@@ -6,6 +6,14 @@
 
 A fresh observation invalidates prior observations on that device, including those for another window. Handles expire after 60 seconds and are consumed by input. Cached UI content is not a lock on the application.
 
+## Close a window
+
+`windows` supplies a `window_token` bound to the discovered process start time and native window. Pass it to `close_window` with optional `device_id` and `wait_ms` (100–10000, default 2000). The token is single-use, expires after 60 seconds, and becomes stale after another discovery on the device or reconnection. A changed title or process requires fresh discovery before dispatch.
+
+The adapter requests normal closure once through Windows `WM_CLOSE`, macOS AX close-button press, or an exposed Linux AT-SPI close action / X11 EWMH close request. It does not restore, raise, type into or terminate the target process. Minimized windows use the same path. Wayland requires an exposed semantic close action; unsupported routes are refused.
+
+`verified` with `closed: true` confirms that the exact window is gone; `already_closed` sends no close request. `close_pending` means the window still exists, possibly because the application needs confirmation. `postcondition_unknown` cannot establish presence or absence. No prompt is answered and no unsaved work is discarded automatically. After timeout, cancellation or a lost transport, inspect fresh windows before deciding on another request. `timing.execution_ms` includes preparation, dispatch and verification after entering the desktop queue; it does not measure the user's chat send time.
+
 ## Atomic step: perform
 
 Required fields:

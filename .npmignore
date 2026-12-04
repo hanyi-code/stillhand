@@ -8,3 +8,5 @@ test/
 *.dll
 *.tgz
 *.zip
+__pycache__/
+*.pyc

@@ -60,8 +60,20 @@ class StillhandDesktop {
  }
  static string Started(int pid){return Process.GetProcessById(pid).StartTime.ToUniversalTime().Ticks.ToString();}
  static object Describe(Dictionary<string,object> p){var h=Window(p);var process=Process.GetProcessById(Number(p,"pid"));return new{pid=process.Id,window_id=h.ToInt64(),started=Started(process.Id),name=process.ProcessName,path=process.MainModule.FileName};}
+ static string Title(IntPtr h){var text=new StringBuilder(2048);GetWindowText(h,text,text.Capacity);return text.ToString();}
+ static object WindowStatus(Dictionary<string,object> p){
+  var h=new IntPtr(Convert.ToInt64(p["window_id"]));int pid=Number(p,"pid");
+  if(!IsWindow(h))return new{pid=pid,window_id=h.ToInt64(),exists=false};
+  Window(p);return new{pid=pid,window_id=h.ToInt64(),exists=true,started=Started(pid),title=Title(h),minimized=IsIconic(h),visible=IsWindowVisible(h)};
+ }
+ static object CloseWindow(Dictionary<string,object> p){
+  var h=Window(p);if(!p.ContainsKey("expected_started")||!p.ContainsKey("expected_title"))Refuse("TARGET_REQUIRED","A fresh discovered window identity is required");
+  if(Text(p,"expected_title")!=Title(h))Refuse("TARGET_CHANGED","Window title changed before close");
+  handles.Clear();if(!PostMessage(h,0x0010,IntPtr.Zero,IntPtr.Zero))Refuse("CLOSE_UNAVAILABLE","The system refused the window close request");
+  return new{close_requested=true,route="wm_close"};
+ }
  static object Windows(){
-  var windows=new List<object>();EnumWindows((h,p)=>{try{if(!IsWindowVisible(h))return true;var title=new StringBuilder(2048);GetWindowText(h,title,title.Capacity);if(title.Length==0)return true;uint pid;GetWindowThreadProcessId(h,out pid);RECT r;GetWindowRect(h,out r);windows.Add(new{pid=pid,window_id=h.ToInt64(),title=title.ToString(),minimized=IsIconic(h),app_name=Process.GetProcessById((int)pid).ProcessName,bounds=new{x=r.left,y=r.top,width=r.right-r.left,height=r.bottom-r.top}});}catch{}return true;},IntPtr.Zero);return new{windows=windows};
+  var windows=new List<object>();EnumWindows((h,p)=>{try{if(!IsWindowVisible(h))return true;var title=new StringBuilder(2048);GetWindowText(h,title,title.Capacity);if(title.Length==0)return true;uint pid;GetWindowThreadProcessId(h,out pid);RECT r;GetWindowRect(h,out r);windows.Add(new{pid=pid,window_id=h.ToInt64(),started=Started((int)pid),title=title.ToString(),minimized=IsIconic(h),app_name=Process.GetProcessById((int)pid).ProcessName,bounds=new{x=r.left,y=r.top,width=r.right-r.left,height=r.bottom-r.top}});}catch{}return true;},IntPtr.Zero);return new{windows=windows};
  }
  static object Cached(AutomationElement e,AutomationProperty property,object fallback){var value=e.GetCachedPropertyValue(property,true);return value==AutomationElement.NotSupported?fallback:value;}
  static bool Flag(AutomationElement e,AutomationProperty property){return (bool)Cached(e,property,false);}
@@ -244,7 +256,7 @@ class StillhandDesktop {
   return new{status=unknown?"unknown":"satisfied"};
  }
  static object Health(){bool interactive=Process.GetCurrentProcess().SessionId!=0&&GetForegroundWindow()!=IntPtr.Zero;bool accessibility;try{accessibility=AutomationElement.RootElement.Current.ProcessId>=0;}catch{accessibility=false;}return new{platform="win32",engine="stillhand-native",overall=interactive&&accessibility?"ok":"failed",checks=new[]{new{name="platform_supported",status="pass"},new{name="session_active",status=interactive?"pass":"fail"},new{name="ax_capability",status=accessibility?"pass":"fail"}}};}
- static object Dispatch(string name,Dictionary<string,object> p){switch(name){case"health_report":return Health();case"describe_window":return Describe(p);case"list_windows":return Windows();case"get_window_state":return Observe(p);case"get_target_state":return Observe(p,true);case"get_control_state":return ReadControl(p);case"scroll":return Scroll(p);case"set_value":case"click":return Act(name,p);case"press_key":case"hotkey":case"type_text":return Keyboard(name,p);case"verify_state":return Verify(p);default:throw new Refusal("CAPABILITY_UNAVAILABLE","Unknown native command");}}
+ static object Dispatch(string name,Dictionary<string,object> p){switch(name){case"health_report":return Health();case"get_window_status":return WindowStatus(p);case"close_window":return CloseWindow(p);case"describe_window":return Describe(p);case"list_windows":return Windows();case"get_window_state":return Observe(p);case"get_target_state":return Observe(p,true);case"get_control_state":return ReadControl(p);case"scroll":return Scroll(p);case"set_value":case"click":return Act(name,p);case"press_key":case"hotkey":case"type_text":return Keyboard(name,p);case"verify_state":return Verify(p);default:throw new Refusal("CAPABILITY_UNAVAILABLE","Unknown native command");}}
  [MTAThread] static void Main(){
   SetProcessDpiAwarenessContext(new IntPtr(-4));
   Console.InputEncoding=new UTF8Encoding(false);Console.OutputEncoding=new UTF8Encoding(false);string line;

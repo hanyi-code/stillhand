@@ -55,10 +55,28 @@ static NSDictionary *Windows(void) {
  NSMutableArray *result=[NSMutableArray array];for(NSDictionary *w in WindowList()){
   if([w[(id)kCGWindowLayer] intValue]!=0||[w[(id)kCGWindowOwnerPID] intValue]<=0)continue;
   CGRect b;if(!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)w[(id)kCGWindowBounds],&b)||b.size.width<1||b.size.height<1)continue;
-  [result addObject:@{@"pid":w[(id)kCGWindowOwnerPID],@"window_id":w[(id)kCGWindowNumber],@"title":w[(id)kCGWindowName]?:@"",@"app_name":w[(id)kCGWindowOwnerName]?:@"",@"minimized":@(![w[(id)kCGWindowIsOnscreen] boolValue]),@"bounds":@{@"x":@(b.origin.x),@"y":@(b.origin.y),@"width":@(b.size.width),@"height":@(b.size.height)}}];
+  NSRunningApplication *app=[NSRunningApplication runningApplicationWithProcessIdentifier:[w[(id)kCGWindowOwnerPID] intValue]];if(!app.launchDate)continue;
+  [result addObject:@{@"pid":w[(id)kCGWindowOwnerPID],@"window_id":w[(id)kCGWindowNumber],@"started":[NSString stringWithFormat:@"%.6f",app.launchDate.timeIntervalSince1970],@"title":w[(id)kCGWindowName]?:@"",@"app_name":w[(id)kCGWindowOwnerName]?:@"",@"minimized":@(![w[(id)kCGWindowIsOnscreen] boolValue]),@"bounds":@{@"x":@(b.origin.x),@"y":@(b.origin.y),@"width":@(b.size.width),@"height":@(b.size.height)}}];
  }return @{@"windows":result};
 }
 static NSDictionary *Describe(NSDictionary *args) {WindowInfo(args);NSRunningApplication *app=Application(args);return @{@"pid":args[@"pid"],@"started":Started(args),@"name":app.localizedName?:@"Application",@"path":app.executableURL.path};}
+static NSDictionary *WindowStatus(NSDictionary *args) {
+ CFArrayRef raw=CGWindowListCopyWindowInfo(kCGWindowListOptionAll,kCGNullWindowID);NSMutableDictionary *state=[@{@"pid":args[@"pid"],@"window_id":args[@"window_id"],@"exists":raw?@NO:NSNull.null} mutableCopy];if(!raw)return state;
+ NSArray *windows=CFBridgingRelease(raw);for(NSDictionary *w in windows)if([w[(id)kCGWindowNumber] isEqual:args[@"window_id"]]){
+  if(![w[(id)kCGWindowOwnerPID] isEqual:args[@"pid"]])Refuse(@"TARGET_CHANGED",@"Window owner changed.");
+  NSString *started=Started(args);if(args[@"expected_started"]&&![args[@"expected_started"] isEqual:started])Refuse(@"TARGET_CHANGED",@"Window process changed.");
+  [state addEntriesFromDictionary:@{@"exists":@YES,@"started":started,@"title":w[(id)kCGWindowName]?:@"",@"onscreen":w[(id)kCGWindowIsOnscreen]?:@NO}];break;
+ }return state;
+}
+static NSDictionary *CloseWindow(NSDictionary *args) {
+ if(!args[@"expected_started"]||!args[@"expected_title"])Refuse(@"TARGET_REQUIRED",@"A fresh discovered window identity is required.");
+ NSDictionary *info=WindowInfo(args);if(![String(info[(id)kCGWindowName]) isEqual:args[@"expected_title"]])Refuse(@"TARGET_CHANGED",@"Window title changed before close.");
+ id root=Target(args);AXUIElementRef window=(__bridge AXUIElementRef)root;AXUIElementSetMessagingTimeout(window,1.0);id button=Attr(window,kAXCloseButtonAttribute);
+ if(!button)Refuse(@"CLOSE_UNAVAILABLE",@"The window exposes no accessible close button.");
+ WindowInfo(args);[tokens removeAllObjects];AXUIElementRef close=(__bridge AXUIElementRef)button;AXUIElementSetMessagingTimeout(close,1.0);AXError error=AXUIElementPerformAction(close,kAXPressAction);
+ if(error!=kAXErrorSuccess)Unknown(@"The close action result is unknown; inspect windows without replay.");
+ return @{@"close_requested":@YES,@"route":@"ax_close_button"};
+}
 static NSString *Role(NSString *role) {
  NSDictionary *roles=@{@"AXButton":@"Button",@"AXLink":@"Hyperlink",@"AXTextField":@"Edit",@"AXTextArea":@"Edit",@"AXStaticText":@"Text",@"AXWebArea":@"Document",@"AXScrollArea":@"Pane",@"AXScrollBar":@"ScrollBar",@"AXList":@"List",@"AXTable":@"DataGrid",@"AXRow":@"DataItem",@"AXCheckBox":@"CheckBox",@"AXRadioButton":@"RadioButton",@"AXComboBox":@"ComboBox",@"AXPopUpButton":@"Button",@"AXTabGroup":@"Tab"};return roles[role]?:@"Group";
 }
@@ -143,8 +161,9 @@ static NSDictionary *Keyboard(NSString *name,NSDictionary *args) {
 }
 static NSDictionary *Dispatch(NSString *name,NSDictionary *args) {
  if([name isEqual:@"health_report"]){BOOL ax=AXIsProcessTrusted(),active=NSWorkspace.sharedWorkspace.frontmostApplication!=nil;NSArray *checks=@[@{@"name":@"platform_supported",@"status":@"pass"},@{@"name":@"session_active",@"status":active?@"pass":@"fail"},@{@"name":@"ax_capability",@"status":ax?@"pass":@"fail"}];BOOL ok=active;for(NSDictionary *check in checks)if([args[@"include"] containsObject:check[@"name"]]&&![check[@"status"] isEqual:@"pass"])ok=NO;return @{@"platform":@"darwin",@"engine":@"stillhand-native",@"overall":ok?@"ok":@"failed",@"checks":checks,@"detail":ax?@"AX available":@"Allow Accessibility for the compiled Stillhand helper in macOS System Settings."};}
- if([name isEqual:@"list_windows"])return Windows();if([name isEqual:@"describe_window"])return Describe(args);
+ if([name isEqual:@"list_windows"])return Windows();if([name isEqual:@"get_window_status"])return WindowStatus(args);if([name isEqual:@"describe_window"])return Describe(args);
  if(!AXIsProcessTrusted())Refuse(@"OS_PERMISSION_REQUIRED",@"Accessibility access is not authorized by macOS.");
+ if([name isEqual:@"close_window"])return CloseWindow(args);
  if([name isEqual:@"get_control_state"])return ReadControl(args);if([name isEqual:@"get_target_state"])return Capture(args,args[@"selector_scope"]);if([name isEqual:@"get_window_state"])return Observe(args);if([@[@"click",@"set_value",@"scroll"] containsObject:name])return Act(name,args);if([@[@"press_key",@"hotkey",@"type_text"] containsObject:name])return Keyboard(name,args);
  Refuse(@"CAPABILITY_UNAVAILABLE",@"Unknown native command.");return nil;
 }
