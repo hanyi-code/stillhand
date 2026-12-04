@@ -233,7 +233,7 @@ class Desktop:
         row = dict(element_index=index, element_token=token, role=ROLES.get(role_name, 'Group'),
                    label=(item.get_name() or '') if label is None else label, enabled=state('ENABLED'),
                    selected=state('SELECTED'), focused=state('FOCUSED'), actions=actions)
-        if text and role_name in ('text', 'entry', 'password text') and not state('PROTECTED'):
+        if text and role_name in ('text', 'entry'):
             row['value'] = text.get_text(0, min(text.get_character_count(), 65536))
         component = item.get_component_iface()
         if component:

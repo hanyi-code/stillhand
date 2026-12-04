@@ -49,7 +49,7 @@ class NativeLinuxTests(unittest.TestCase):
         self.button, self.entry = Item('push button', 'Button'), Item('entry', 'Input')
         self.window = Item('frame', 'Window', [self.button, self.entry])
         desktop = Item('desktop', 'Desktop', [Item('application', 'App', [self.window])])
-        flags = ['ENABLED', 'ACTIVE', 'SELECTED', 'FOCUSED', 'ICONIFIED', 'EDITABLE', 'PROTECTED', 'VERTICAL', 'HORIZONTAL']
+        flags = ['ENABLED', 'ACTIVE', 'SELECTED', 'FOCUSED', 'ICONIFIED', 'EDITABLE', 'VERTICAL', 'HORIZONTAL']
         api = type('Api', (), {'StateType': type('StateType', (), {key:key for key in flags}), 'get_desktop': staticmethod(lambda index:desktop)})
         self.engine = object.__new__(native.Desktop)
         self.engine.api, self.engine.error = api, None
@@ -88,6 +88,16 @@ class NativeLinuxTests(unittest.TestCase):
         self.assertFalse(result['elements_complete'])
         self.assertEqual(result['source_element_token'], token)
         self.assertEqual(result['elements'][0]['value'], '新值')
+
+    def test_password_role_never_returns_plaintext(self):
+        self.entry.role = 'password text'
+        self.entry.get_text_iface = lambda: self.entry
+        result = self.engine.observe(self.target)
+        field = next(row for row in result['elements'] if row['label'] == 'Input')
+        self.assertEqual(field['role'], 'Edit')
+        self.assertNotIn('value', field)
+        result = self.engine.read_control(dict(self.target, element_token=field['element_token']))
+        self.assertNotIn('value', result['elements'][0])
 
     def test_control_readback_invalidates_cached_accessibility_metadata(self):
         token = self.token('Input')
