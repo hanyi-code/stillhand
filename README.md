@@ -17,7 +17,7 @@ Control availability depends on the application, desktop session and OS permissi
 
 ## Browser pages
 
-The optional [Stillhand Companion](docs/BROWSER.md) supports Chrome, Edge and Firefox. Use `browser_tabs → browser_observe → browser_action` for background page clicks, text replacement and scrolling, including inactive tabs and minimized browser windows. Install the user-level native host once, then enable the matching browser extension. Source packages are separate from browser-store signed releases.
+The optional [Stillhand Companion](docs/BROWSER.md) supports Chrome, Edge and Firefox. Use `browser_tabs → browser_observe → browser_action` for background page clicks, text replacement and scrolling, including inactive tabs and minimized browser windows. Install the user-level native host once, then enable the matching browser extension. Browser store signing is a separate publishing step.
 
 ## Getting started
 
