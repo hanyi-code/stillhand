@@ -4,7 +4,8 @@ from pathlib import Path
 import sys
 import gi
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk, GLib
+gi.require_version('Atk', '1.0')
+from gi.repository import Gtk, GLib, Atk
 
 directory, title = Path(sys.argv[1]), sys.argv[2]
 back, front = Gtk.Window(title=title), Gtk.Window(title=title + ' front')
@@ -35,7 +36,8 @@ def tick():
         Gtk.main_quit()
         return False
     state = dict(pid=os.getpid(), clicks=clicks, keys=keys, value=entry.get_text(),
-                 scroll=adjustment.get_value(), back_active=back.is_active(), front_active=front.is_active())
+                 scroll=adjustment.get_value(), scroll_editable=scroll.get_accessible().ref_state_set().contains_state(Atk.StateType.EDITABLE),
+                 back_active=back.is_active(), front_active=front.is_active())
     temporary = directory / 'state.tmp'
     temporary.write_text(json.dumps(state), encoding='utf-8')
     temporary.replace(directory / 'state.json')

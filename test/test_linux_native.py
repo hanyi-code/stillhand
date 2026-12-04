@@ -105,6 +105,31 @@ class NativeLinuxTests(unittest.TestCase):
         self.assertTrue(result['elements_complete'])
         self.assertEqual(next(row['value'] for row in result['elements'] if row['label'] == 'Input'), 'AB')
 
+    def test_scroll_requires_writable_state_and_checks_actual_position(self):
+        class Value:
+            current, writes = 0.0, 0
+            def get_current_value(self): return self.current
+            def get_minimum_value(self): return 0.0
+            def get_maximum_value(self): return 100.0
+            def get_minimum_increment(self): return 1.0
+            def set_current_value(self, value): self.current = value; self.writes += 1; return True
+        value = Value()
+        item = Item('scroll bar', 'Scroll')
+        item.parent = self.window
+        self.window.children.append(item)
+        item.get_value_iface = lambda: value
+        item.flags.add('VERTICAL')
+        target = dict(self.target, direction='down', amount=1)
+        with self.assertRaises(native.Refusal) as error:
+            self.engine.act('scroll', dict(target, element_token=self.token('Scroll')))
+        self.assertEqual(error.exception.code, 'SCROLL_UNSUPPORTED')
+        self.assertEqual(value.writes, 0)
+        item.flags.add('EDITABLE')
+        result = self.engine.act('scroll', dict(target, element_token=self.token('Scroll')))
+        self.assertEqual(value.writes, 1)
+        self.assertTrue(result['nativeProof']['moved'])
+        self.assertTrue(result['nativeProof']['targetRemainedBackground'])
+
     def test_control_readback_invalidates_cached_accessibility_metadata(self):
         token = self.token('Input')
         self.entry.cached_name = 'Input'
