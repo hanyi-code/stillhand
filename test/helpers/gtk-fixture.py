@@ -19,7 +19,9 @@ scroll = Gtk.Scrollbar(orientation=Gtk.Orientation.VERTICAL, adjustment=adjustme
 scroll.get_accessible().set_name('Scroll meter')
 for widget in [counter, entry, scroll]:
     box.pack_start(widget, True, True, 0)
-front.add(Gtk.Label(label='Foreground fixture'))
+foreground_input = Gtk.Entry()
+foreground_input.set_text('Foreground work')
+front.add(foreground_input)
 clicks, keys = 0, 0
 
 def click(_):
@@ -37,7 +39,7 @@ def tick():
         return False
     state = dict(pid=os.getpid(), clicks=clicks, keys=keys, value=entry.get_text(),
                  scroll=adjustment.get_value(), scroll_editable=scroll.get_accessible().ref_state_set().contains_state(Atk.StateType.EDITABLE),
-                 back_active=back.is_active(), front_active=front.is_active())
+                 back_active=back.is_active(), front_active=front.is_active(), front_focus_preserved=front.get_focus() == foreground_input)
     temporary = directory / 'state.tmp'
     temporary.write_text(json.dumps(state), encoding='utf-8')
     temporary.replace(directory / 'state.json')
@@ -49,6 +51,11 @@ back.set_default_size(360, 300)
 front.set_default_size(360, 200)
 back.show_all()
 front.show_all()
-GLib.idle_add(front.present)
+def present_front():
+    front.present()
+    foreground_input.grab_focus()
+    return False
+
+GLib.idle_add(present_front)
 GLib.timeout_add(50, tick)
 Gtk.main()

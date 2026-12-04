@@ -9,7 +9,7 @@ async function wait(check){for(let n=0;n<200;n++){const state=await telemetry();
 const run=promisify(execFile);
 async function focus(){const active=(await run('xdotool',['getactivewindow'])).stdout.trim(),keyboard=(await run('xdotool',['getwindowfocus'])).stdout.trim();return{active,keyboard};}
 let foreground;
-async function checkFocus(operation){assert.deepEqual(await focus(),foreground,operation+' must preserve the operating-system foreground and keyboard focus');}
+async function checkFocus(operation){assert.deepEqual(await focus(),foreground,operation+' must preserve the operating-system foreground and keyboard focus');assert.equal((await telemetry()).front_focus_preserved,true,operation+' must preserve the foreground input field');}
 try{
  await wait(s=>s.front_active&&!s.back_active);await client.connect();await client.call('devices');let selected;
  for(let n=0;n<100&&!selected;n++){const list=(await client.call('windows')).structuredContent.windows;selected=list.find(w=>w.pid===child.pid&&w.title===title);if(!selected)await new Promise(r=>setTimeout(r,50));}assert.ok(selected);
