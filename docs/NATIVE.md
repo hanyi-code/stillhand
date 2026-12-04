@@ -16,6 +16,8 @@ Windows and macOS helpers are compiled on first use and cached using a source di
 
 By default, `STILLHAND_APPROVAL_POLICY=task` delegates task authorization to the trusted MCP host, without extra application/action prompts. Set it to `prompt` to require additional process-scoped application consent and consent for every explicit foreground keyboard operation. Tools cannot change this policy. Target ownership, OS permissions and silent defaults remain enforced under either policy. Custom executors keep their own host-forwarded permission requests.
 
+Exact Windows selectors are resolved natively before input. The complete window is still observed after the action; target queries never replace public full-window observations.
+
 ## Input routes
 
 - **Windows:** structured UI Automation targets with admitted native message routes for background controls. Chrome web controls use the exact renderer HWND. Native list boxes use viewport-index messages in the persistent helper; page scrolling requires fixed item heights and multi-column/horizontal list routes are refused. Generic providers without an admitted silent route are refused in the background. Explorer UIItemsView scrolling uses native wheel notches (`by: "line"`); page granularity is not supported on that route.

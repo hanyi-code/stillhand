@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Resolve exact Windows control selectors natively before actions while retaining complete post-action observations.
+- Refuse incomplete or mismatched selector scopes and preserve duplicate-control checks.
+
+
 ## 0.1.2
 
 - Execute Windows scrolling in the persistent native helper instead of launching a separate process.
