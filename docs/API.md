@@ -20,7 +20,7 @@ Required fields:
 | `direction` | Required only for `scroll`: `up`, `down`, `left`, `right` |
 | `by`, `amount` | Scroll granularity and 1..10 native units; default `line`, 1 |
 | `expect` | Optional bounded native postcondition predicates |
-| `readback` | `window` (default) or `target`; requests the feedback scope described below |
+| `readback` | `auto` (default), `window` or `target`; requests the feedback scope described below |
 
 The complete step holds that desktop's queue through observation, unique resolution, one input and feedback. It does not hold a lock while the agent thinks between requests. Separate requests can be submitted concurrently:
 
@@ -43,11 +43,11 @@ Indexed `click`, `fill`, and `scroll` remain available when the caller owns the 
 
 ## Feedback scope
 
-The default `readback: "window"` returns a fresh window observation. For known controls that remain in the same view, `readback: "target"` requests a fresh observation of that exact control after input. It retains the control's semantic fields and verifies filled values or native scroll position without another full-window scan.
+The default `readback: "auto"` is selected by the plugin. Filled values and semantic text replacement/append use fresh control feedback where supported. A changed field identity, layout, availability or unconfirmed value triggers full-window feedback without replaying input. Clicks, scrolling, raw keyboard input and explicit postconditions keep full-window feedback. `readback: "window"` forces the previous full-window behavior; `target` remains an explicit option for known controls that stay in the same view.
 
 An observation with `scope: "control"` contains one control and always has `elements_complete: false`: it cannot prove that another control is absent or describe a new page. Use `observe` or window readback after navigation, dialogs or any transition that needs a new view. Readback does not by itself prove a click completed the user's task.
 
-Windows supports target readback for control actions and semantic keyboard replace/append. Raw keys, shortcuts, insertion and adapters without this capability retain full-window readback. If the original control disappears, the native adapter may return fresh window state instead. Inspect the returned `scope`. Explicit `expect` checks keep their full verification path and return refreshed window state.
+Windows, macOS and Linux native adapters support target readback. If the original control disappears, the adapter returns fresh window state instead. Inspect the returned `scope`. Explicit `expect` checks use a fresh full observation: native adapters reuse that same observation after rechecking process identity and transport generation. Generic executors keep their verification-and-refresh path. Partial windows cannot prove global selector uniqueness.
 
 ## Keyboard
 
@@ -61,7 +61,7 @@ Windows supports target readback for control actions and semantic keyboard repla
 | `text`, `text_mode: "append"` | `text` and exact field `selector`; requires a known current value |
 | `text`, `text_mode: "insert"` | `text`, up to 4096 characters; no selector, uses that window's current input field |
 
-Each operation observes, uniquely resolves when applicable, dispatches once and returns fresh state while holding the device queue. `expect` is available as in `perform`. Semantic text values are limited to 65536 characters including appended content. There is no lock between separate shortcut and insertion calls: use one workflow per target and inspect current state.
+Each operation uniquely resolves controls when applicable, dispatches once and returns fresh state while holding the device queue. `expect` is available as in `perform`. Semantic text values are limited to 65536 characters including appended content. There is no lock between separate shortcut and insertion calls: use one workflow per target and inspect current state.
 
 `focus_policy` defaults to `auto`. Both `auto` and `background_only` send only background input on Windows, macOS and Linux. An unavailable background route ends the operation; no refusal, missing capability or timeout automatically escalates to foreground. Explicit `foreground` is reserved for tasks that permit focus. Under the default `task` policy the trusted MCP host authorizes the task, without additional application/action prompts. Under optional `prompt` policy, the native executor requests process-scoped application consent and separate consent for each foreground operation; declining the latter returns `FOREGROUND_APPROVAL_REQUIRED` with zero delivered input. Minimized targets remain minimized under the default policy.
 

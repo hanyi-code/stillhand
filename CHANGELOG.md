@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Default to automatic readback: verify filled controls directly, with full-window feedback for navigation, scrolling, keyboard delivery and explicit postconditions. Keep an explicit window override.
+- Add macOS AX batch reads and Linux AT-SPI scoped lookup/readback with fresh accessibility caches.
+- Reuse a fresh full observation for explicit verification, bound to its native process identity and transport generation.
+- Treat incomplete accessibility walks as unknown and retain full readback fallback without replaying input.
+
+
 ## 0.1.5
 
 - Add optional target-control readback for Windows control actions and semantic text input while retaining full-window readback by default.

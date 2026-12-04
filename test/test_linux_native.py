@@ -49,8 +49,8 @@ class NativeLinuxTests(unittest.TestCase):
         self.button, self.entry = Item('push button', 'Button'), Item('entry', 'Input')
         self.window = Item('frame', 'Window', [self.button, self.entry])
         desktop = Item('desktop', 'Desktop', [Item('application', 'App', [self.window])])
-        flags = ['ENABLED', 'ACTIVE', 'SELECTED', 'FOCUSED', 'ICONIFIED', 'EDITABLE', 'PROTECTED', 'VERTICAL', 'HORIZONTAL']
-        api = type('Api', (), {'StateType': type('StateType', (), {key:key for key in flags}), 'get_desktop': staticmethod(lambda index:desktop)})
+        flags = ['ENABLED', 'ACTIVE', 'SELECTED', 'FOCUSED', 'ICONIFIED', 'EDITABLE', 'VERTICAL', 'HORIZONTAL']
+        api = type('Api', (), {'StateType': type('StateType', (), {key:key for key in flags}), 'get_desktop': staticmethod(lambda index:desktop), 'Text':type('Text', (), {'get_text':staticmethod(Item.get_text)})})
         self.engine = object.__new__(native.Desktop)
         self.engine.api, self.engine.error = api, None
         self.engine.windows, self.engine.tokens, self.engine.snapshot, self.engine.window_serial = {}, {}, 0, 0
@@ -78,6 +78,90 @@ class NativeLinuxTests(unittest.TestCase):
             self.engine.act('click', dict(self.target, element_token=token))
         self.assertEqual(error.exception.code, 'STALE_OBSERVATION')
         self.assertEqual(self.button.clicked, 0)
+
+    def test_control_readback_is_fresh_and_does_not_walk_unrelated_descendants(self):
+        token = self.token('Input')
+        self.entry.value = '新值'
+        self.button.get_child_count = lambda: self.fail('Readback scanned an unrelated control')
+        result = self.engine.dispatch('get_control_state', dict(self.target, element_token=token))
+        self.assertEqual(result['scope'], 'control')
+        self.assertFalse(result['elements_complete'])
+        self.assertEqual(result['source_element_token'], token)
+        self.assertEqual(result['elements'][0]['value'], '新值')
+
+    def test_password_role_never_returns_plaintext(self):
+        self.entry.role = 'password text'
+        self.entry.get_text_iface = lambda: self.entry
+        result = self.engine.observe(self.target)
+        field = next(row for row in result['elements'] if row['label'] == 'Input')
+        self.assertEqual(field['role'], 'Edit')
+        self.assertNotIn('value', field)
+        result = self.engine.read_control(dict(self.target, element_token=field['element_token']))
+        self.assertNotIn('value', result['elements'][0])
+
+    def test_text_interface_is_not_shadowed_by_accessible_get_text(self):
+        self.entry.get_text = lambda: self.entry
+        result = self.engine.observe(self.target)
+        self.assertTrue(result['elements_complete'])
+        self.assertEqual(next(row['value'] for row in result['elements'] if row['label'] == 'Input'), 'AB')
+
+    def test_scroll_requires_writable_state_and_checks_actual_position(self):
+        class Value:
+            current, writes = 0.0, 0
+            def get_current_value(self): return self.current
+            def get_minimum_value(self): return 0.0
+            def get_maximum_value(self): return 100.0
+            def get_minimum_increment(self): return 1.0
+            def set_current_value(self, value): self.current = value; self.writes += 1; return True
+        value = Value()
+        item = Item('scroll bar', 'Scroll')
+        item.parent = self.window
+        self.window.children.append(item)
+        item.get_value_iface = lambda: value
+        item.flags.add('VERTICAL')
+        target = dict(self.target, direction='down', amount=1)
+        with self.assertRaises(native.Refusal) as error:
+            self.engine.act('scroll', dict(target, element_token=self.token('Scroll')))
+        self.assertEqual(error.exception.code, 'SCROLL_UNSUPPORTED')
+        self.assertEqual(value.writes, 0)
+        item.flags.add('EDITABLE')
+        result = self.engine.act('scroll', dict(target, element_token=self.token('Scroll')))
+        self.assertEqual(value.writes, 1)
+        self.assertTrue(result['nativeProof']['moved'])
+        self.assertTrue(result['nativeProof']['targetRemainedBackground'])
+
+    def test_control_readback_invalidates_cached_accessibility_metadata(self):
+        token = self.token('Input')
+        self.entry.cached_name = 'Input'
+        self.entry.name = 'Updated input'
+        self.entry.get_name = lambda: self.entry.cached_name
+        self.entry.clear_cache_single = lambda: setattr(self.entry, 'cached_name', self.entry.name)
+        result = self.engine.read_control(dict(self.target, element_token=token))
+        self.assertEqual(result['elements'][0]['label'], 'Updated input')
+
+    def test_scoped_selector_refuses_to_claim_uniqueness_when_the_walk_is_clipped(self):
+        self.window.children = [Item('entry', 'Duplicate')] + [Item('entry', str(n)) for n in range(499)] + [Item('entry', 'Duplicate')]
+        for child in self.window.children:
+            child.parent = self.window
+        result = self.engine.dispatch('get_target_state', dict(self.target, selector_scope={'role':'Edit', 'label':'Duplicate'}))
+        self.assertFalse(result['elements_complete'])
+        self.assertEqual(result['scope'], 'selector')
+
+    def test_scoped_readback_does_not_follow_a_reparented_control(self):
+        token = self.token('Input')
+        self.window.children.remove(self.entry)
+        self.entry.parent = Item('frame', 'Other')
+        result = self.engine.dispatch('get_control_state', dict(self.target, element_token=token))
+        self.assertEqual(result['scope'], 'window')
+        self.assertFalse(any(row['label'] == 'Input' for row in result['elements']))
+
+    def test_incomplete_child_walk_never_claims_complete_window_state(self):
+        self.window.children = [Item('entry', str(n)) for n in range(501)]
+        for child in self.window.children:
+            child.parent = self.window
+        result = self.engine.observe(self.target)
+        self.assertFalse(result['elements_complete'])
+        self.assertTrue(result['truncated'])
 
     def test_background_caret_insertion_uses_utf8_byte_count(self):
         self.entry.flags.add('FOCUSED')

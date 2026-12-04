@@ -24,6 +24,28 @@ class Driver {
 const observe=c=>c.call('observe',{pid:100,window_id:200});
 function fixture(){const driver=new Driver();let time=0;const controller=new BackgroundController([{id:'local',client:driver}],{now:()=>time});return{driver,controller,advance:n=>time+=n};}
 
+function controlReadback(driver){const call=driver.call.bind(driver);driver.catalog.push({name:'get_control_state'});driver.call=async(name,args)=>{if(name!=='get_control_state')return call(name,args);driver.calls.push({name,args});const r=await call('get_window_state',args);Object.assign(r.structuredContent,{scope:'control',source_element_token:args.element_token,elements_complete:false,elements:r.structuredContent.elements.filter(e=>e.element_index===Number(args.element_token.split(':').at(-1)))});return r;};}
+
+test('automatic readback uses verified field state but keeps full views for clicks and explicit window requests',async()=>{
+ const {driver,controller}=fixture();controlReadback(driver);
+ try{const target={pid:100,window_id:200};let r=await controller.call('perform',{...target,operation:'fill',selector:{role:'Edit',label:'Input'},value:'自动中文'});assert.equal(r.status,'verified');assert.equal(r.observation.scope,'control');
+  r=await controller.call('perform',{...target,operation:'fill',selector:{role:'Edit',label:'Input'},value:'完整',readback:'window'});assert.equal(r.observation.scope,'window');
+  r=await controller.call('perform',{...target,operation:'click',selector:{role:'Button',label:'Counter 0'}});assert.equal(r.observation.scope,'window');
+ }finally{await controller.close();}
+});
+
+test('automatic field mismatch triggers a full read without replaying input',async()=>{
+ const {driver,controller}=fixture();controlReadback(driver);const call=driver.call.bind(driver);
+ driver.call=async(name,args)=>{const r=await call(name,args);if(name==='get_control_state')r.structuredContent.elements[0].value='not yet confirmed';return r;};
+ try{const r=await controller.call('perform',{pid:100,window_id:200,operation:'fill',selector:{role:'Edit',label:'Input'},value:'one input'});assert.equal(r.observation.scope,'window');assert.equal(r.status,'verified');assert.equal(driver.calls.filter(c=>c.name==='set_value').length,1);}finally{await controller.close();}
+});
+
+test('explicit verification reuses the exact fresh full observation when the adapter supports it',async()=>{
+ const {driver,controller}=fixture();let verified;
+ driver.verifyObservation=async(state,expect)=>{verified={state,expect};return{structuredContent:{status:'satisfied'}};};
+ try{const r=await controller.call('perform',{pid:100,window_id:200,operation:'fill',selector:{role:'Edit',label:'Input'},value:'checked',expect:[{window:{exists:true}}]});assert.equal(r.status,'verified');assert.equal(r.observation.scope,'window');assert.equal(verified.state.elements,r.observation.elements);assert.equal(driver.calls.filter(c=>c.name==='get_window_state').length,2);assert.equal(driver.calls.filter(c=>c.name==='verify_state').length,0);}finally{await controller.close();}
+});
+
 test('target readback refreshes the selected control and explicitly marks incomplete window state',async()=>{
  const {driver,controller}=fixture(),call=driver.call.bind(driver);driver.catalog.push({name:'get_control_state'});
  driver.call=async(name,args)=>{if(name!=='get_control_state')return call(name,args);driver.calls.push({name,args});const result=await call('get_window_state',args);result.structuredContent.scope='control';result.structuredContent.source_element_token=args.element_token;result.structuredContent.elements_complete=false;result.structuredContent.elements=result.structuredContent.elements.filter(e=>e.element_index===Number(args.element_token.split(':').at(-1)));return result;};
