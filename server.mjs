@@ -40,7 +40,7 @@ let nativeQueue=Promise.resolve();
 const controller=nativeExecutor?{
  call(name,args,{signal}){
   const task=nativeQueue.then(async()=>{if(signal.aborted)throw Object.assign(Error('Cancelled before native input.'),{code:'REQUEST_CANCELLED'});devices[0].context.signal=signal;
-   try{const result=await devices[0].client.call(name,args);if(signal.aborted)throw Object.assign(Error('Cancelled; inspect state before further input.'),{code:['click','set_value','scroll','press_key','hotkey','type_text'].includes(name)?'INPUT_RESULT_UNKNOWN':'REQUEST_CANCELLED'});return result.structuredContent;}finally{delete devices[0].context.signal;}
+   try{const result=await devices[0].client.call(name,args);if(signal.aborted)throw Object.assign(Error('Cancelled; inspect state before further input.'),{code:['close_window','click','set_value','scroll','press_key','hotkey','type_text'].includes(name)?'INPUT_RESULT_UNKNOWN':'REQUEST_CANCELLED'});return result.structuredContent;}finally{delete devices[0].context.signal;}
   });nativeQueue=task.catch(()=>{});return task;
  },
  close:()=>devices[0].client.close()
@@ -55,7 +55,7 @@ async function receive(line){
   if(request.id===undefined){if(request.method==='notifications/cancelled')requests.get(request.params?.requestId)?.abort();return;}
   try{
     let result;
-    if(request.method==='initialize')result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:nativeExecutor?'stillhand-native-executor':'stillhand',version:'0.2.0'}};
+    if(request.method==='initialize')result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:nativeExecutor?'stillhand-native-executor':'stillhand',version:'0.2.1'}};
     else if(request.method==='ping')result={};
     else if(request.method==='tools/list')result={tools:nativeExecutor?devices[0].client.catalog:tools};
     else if(request.method==='tools/call'){

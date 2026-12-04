@@ -37,8 +37,18 @@ class XKey(C.Structure):
                 ('state', C.c_uint), ('keycode', C.c_uint), ('same_screen', C.c_int)]
 
 
+class ClientData(C.Union):
+    _fields_ = [('longs', C.c_long * 5), ('bytes', C.c_char * 20)]
+
+
+class ClientMessage(C.Structure):
+    _fields_ = [('type', C.c_int), ('serial', C.c_ulong), ('send_event', C.c_int),
+                ('display', C.c_void_p), ('window', C.c_ulong), ('message_type', C.c_ulong),
+                ('format', C.c_int), ('data', ClientData)]
+
+
 class XEvent(C.Union):
-    _fields_ = [('key', XKey), ('padding', C.c_long * 24)]
+    _fields_ = [('key', XKey), ('client', ClientMessage), ('padding', C.c_long * 24)]
 
 
 class X11:
@@ -119,6 +129,19 @@ class X11:
         mask = {'CTRL': 4, 'CONTROL': 4, 'SHIFT': 1, 'ALT': 8, 'WIN': 64, 'SUPER': 64, 'META': 64}.get(normalized, 0)
         return code, mask
 
+    def close_window(self, pid, title):
+        atom = self.lib.XInternAtom(self.display, b'_NET_CLOSE_WINDOW', 1)
+        if not atom or atom not in self.property(self.root, '_NET_SUPPORTED'):
+            refuse('CLOSE_UNAVAILABLE', 'The window manager does not advertise normal window closure.')
+        window = self.exact_window(pid, title)
+        event = XEvent()
+        event.client = ClientMessage(type=33, send_event=1, display=self.display,
+                                     window=window, message_type=atom, format=32)
+        event.client.data.longs[0], event.client.data.longs[1] = 0, 2
+        if not self.lib.XSendEvent(self.display, self.root, 0, (1 << 19) | (1 << 20), C.byref(event)):
+            raise RuntimeError('Close delivery outcome is unknown; inspect without replay.')
+        self.lib.XSync(self.display, 0)
+
     def send(self, window, keys):
         prepared = [self.key(name) for name in keys]
         state, count = 0, 0
@@ -167,10 +190,24 @@ class Desktop:
 
     def list_windows(self):
         desktop, output, live = self.api.get_desktop(0), [], {}
+        complete = True
+
+        def discovered_children(parent):
+            nonlocal complete
+            count = parent.get_child_count()
+            if count < 0 or count > 500:
+                complete = False
+            for index in range(min(500, max(0, count))):
+                child = parent.get_child_at_index(index)
+                if child is None:
+                    complete = False
+                else:
+                    yield child
+
         self.refresh(desktop)
-        for app in self.children(desktop):
+        for app in discovered_children(desktop):
             self.refresh(app)
-            for item in self.children(app):
+            for item in discovered_children(app):
                 try:
                     self.refresh(item)
                     role = item.get_role_name().lower()
@@ -184,7 +221,7 @@ class Desktop:
                         self.window_serial += 1
                         old = self.window_serial
                     live[old] = dict(item=item, pid=pid, started=started)
-                    row = dict(pid=pid, window_id=old, title=item.get_name() or '', app_name=app.get_name() or '',
+                    row = dict(pid=pid, window_id=old, started=started, title=item.get_name() or '', app_name=app.get_name() or '',
                                minimized=self.state(item, 'ICONIFIED'))
                     component = item.get_component_iface()
                     if component:
@@ -192,9 +229,39 @@ class Desktop:
                         row['bounds'] = dict(x=rect.x, y=rect.y, width=rect.width, height=rect.height)
                     output.append(row)
                 except Exception:
+                    complete = False
                     continue
         self.windows = live
-        return dict(windows=output)
+        return dict(windows=output, windows_complete=complete)
+
+    def window_status(self, args):
+        listed = self.list_windows()
+        row = next((w for w in listed['windows'] if w['window_id'] == args['window_id']), None)
+        if row:
+            if row['pid'] != args['pid'] or row['started'] != args.get('expected_started', row['started']):
+                refuse('TARGET_CHANGED', 'Window process identity changed.')
+            return dict(row, exists=True)
+        return dict(pid=args['pid'], window_id=args['window_id'], exists=False if listed['windows_complete'] else None)
+
+    def close_window(self, args):
+        if not args.get('expected_started') or 'expected_title' not in args:
+            refuse('TARGET_REQUIRED', 'A fresh discovered window identity is required.')
+        item = self.window(args)
+        if item.get_name() != args['expected_title']:
+            refuse('TARGET_CHANGED', 'Window title changed before close.')
+        actions = [index for index, name in self.action_names(item) if name == 'close']
+        self.tokens.clear()
+        if len(actions) == 1:
+            if not item.get_action_iface().do_action(actions[0]):
+                raise RuntimeError('Close action outcome is unknown; inspect without replay.')
+            return dict(close_requested=True, route='atspi_close')
+        x11 = X11()
+        try:
+            self.window(args)
+            x11.close_window(args['pid'], args['expected_title'])
+            return dict(close_requested=True, route='ewmh_close')
+        finally:
+            x11.close()
 
     def window(self, args):
         self.list_windows()
@@ -466,6 +533,10 @@ class Desktop:
             return self.list_windows()
         if name == 'describe_window':
             return self.describe(args)
+        if name == 'get_window_status':
+            return self.window_status(args)
+        if name == 'close_window':
+            return self.close_window(args)
         if name == 'get_control_state':
             return self.read_control(args)
         if name == 'get_target_state':

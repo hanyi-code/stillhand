@@ -12,6 +12,8 @@ Stillhand includes native adapters for Windows, macOS and Linux. Input routes de
 
 Default operations do not deliberately activate, show or restore a target window to make it accessible. Minimized, hidden or unavailable controls may be refused. Keyboard `auto` and `background_only` never escalate to foreground. Explicit foreground keyboard input is available only when the authorized task permits focus. Optional `prompt` policy additionally asks for that operation.
 
+`close_window` uses native window lifecycle requests rather than control input, so minimization does not itself prevent normal closure. It does not accept save/discard prompts or force process termination. Applications may refuse closure, hide to the tray, or open their own confirmation dialog; only disappearance of the selected native window counts as confirmed closure.
+
 Accessibility providers and application callbacks can have their own side effects, including opening dialogs or changing focus. An unexpected effect must be inspected; uncertain input is not retried automatically. Avoid simultaneous human and agent edits to the same application or shared dialog.
 
 ## Verification levels

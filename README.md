@@ -55,6 +55,7 @@ The optional [Stillhand skill](skills/stillhand/SKILL.md) describes the agent wo
 | --- | --- |
 | `devices` | Check configured devices and native readiness |
 | `windows` | Discover live application windows |
+| `close_window` | Request and verify normal closure, including minimized windows, without activation |
 | `observe` | Read controls and state from an exact window |
 | `click` | Invoke a selected control through an admitted background route |
 | `fill` | Replace a field value and verify the observed value |

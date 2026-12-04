@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Add native window closure, including minimized windows, with no restore or foreground keyboard fallback.
+- Bind close requests to fresh discovery tokens and verify window disappearance; pending confirmations and uncertain results never count as completion.
+
 ## 0.2.0
 
 - Default to automatic readback: verify filled controls directly, with full-window feedback for navigation, scrolling, keyboard delivery and explicit postconditions. Keep an explicit window override.

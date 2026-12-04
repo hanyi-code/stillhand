@@ -71,6 +71,26 @@ class NativeLinuxTests(unittest.TestCase):
         self.assertEqual(self.entry.value, '中文')
         self.assertNotIn('ACTIVE', self.window.flags)
 
+    def test_minimized_window_closes_through_semantic_action_without_focus(self):
+        self.window.flags.add('ICONIFIED')
+        self.window.get_action_iface = lambda: self.window
+        self.window.get_action_name = lambda index: 'close'
+        result = self.engine.close_window(dict(self.target, expected_started='fixture-start', expected_title='Window'))
+        self.assertEqual(result['route'], 'atspi_close')
+        self.assertEqual(self.window.clicked, 1)
+        self.assertNotIn('ACTIVE', self.window.flags)
+        # Delivery does not establish closure when the application keeps the window.
+        self.assertTrue(self.engine.window_status(self.target)['exists'])
+
+    def test_missing_discovery_children_cannot_prove_window_absence(self):
+        app = self.window.parent
+        app.get_child_at_index = lambda index: None
+        self.assertIsNone(self.engine.window_status(self.target)['exists'])
+
+    def test_missing_window_in_complete_discovery_is_closed(self):
+        self.window.parent.children = []
+        self.assertFalse(self.engine.window_status(self.target)['exists'])
+
     def test_old_snapshots_refuse_before_input(self):
         token = self.token('Button')
         self.engine.observe(self.target)
