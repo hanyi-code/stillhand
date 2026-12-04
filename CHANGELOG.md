@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4
+
+- Avoid redundant control-tree preparation for window-scoped Windows keys when the native adapter validates the window at dispatch.
+- Keep complete post-input observations, explicit postconditions and stale-token invalidation; without a pre-input baseline, report execution as unverified.
+
+
 ## 0.1.3
 
 - Resolve exact Windows control selectors natively before actions while retaining complete post-action observations.

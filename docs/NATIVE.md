@@ -18,6 +18,8 @@ By default, `STILLHAND_APPROVAL_POLICY=task` delegates task authorization to the
 
 Exact Windows selectors are resolved natively before input. The complete window is still observed after the action; target queries never replace public full-window observations.
 
+Windows window-scoped keyboard requests without a control selector rely on dispatch-time native window validation. They retain full post-input observations and explicit postconditions; without a fresh pre-input baseline, execution alone is not reported as an observed effect.
+
 ## Input routes
 
 - **Windows:** structured UI Automation targets with admitted native message routes for background controls. Chrome web controls use the exact renderer HWND. Native list boxes use viewport-index messages in the persistent helper; page scrolling requires fixed item heights and multi-column/horizontal list routes are refused. Generic providers without an admitted silent route are refused in the background. Explorer UIItemsView scrolling uses native wheel notches (`by: "line"`); page granularity is not supported on that route.

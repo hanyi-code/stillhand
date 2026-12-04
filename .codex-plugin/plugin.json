@@ -1,6 +1,6 @@
 {
   "name": "stillhand",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Native desktop automation with silent defaults, explicit outcome checks and host task authorization.",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
