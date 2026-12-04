@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- Execute Windows scrolling in the persistent native helper instead of launching a separate process.
+- Update native list viewports without the focus side effects of standard scroll messages.
+- Batch fresh target properties before dispatch while retaining full semantic observations and readback.
+- Remove the obsolete one-shot Windows scroll helper.
+
 ## 0.1.1
 
 - Recover stdio and native connections after disconnects or startup failures without replaying failed input.

@@ -25,6 +25,9 @@ class StillhandDesktop {
  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out RECT rect);
+ [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h,out RECT rect);
+ [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int GetWindowStyle(IntPtr h,int index);
+ [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW",SetLastError=true)] static extern IntPtr SendNativeMessage(IntPtr h,uint message,IntPtr w,IntPtr l,uint flags,uint timeout,out IntPtr result);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder text,int length);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder text,int length);
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
@@ -91,15 +94,18 @@ class StillhandDesktop {
  }
  static AutomationElement Element(Dictionary<string,object> p,IntPtr root){
   Saved saved;if(!handles.TryGetValue(Text(p,"element_token"),out saved)||saved.root!=root||saved.pid!=Number(p,"pid")||saved.started!=Started(saved.pid))throw new Refusal("STALE_OBSERVATION","Observe the exact window again");
-  if(!saved.element.Current.IsEnabled)Refuse("ELEMENT_UNAVAILABLE","Control is disabled");
-  if(saved.element.Current.IsOffscreen)Refuse("ELEMENT_OFFSCREEN","Control is outside the current viewport; scroll or select its tab first");
-  var child=new IntPtr(saved.element.Current.NativeWindowHandle);if(child!=IntPtr.Zero&&Root(child)==root)return saved.element;
-  var rootElement=AutomationElement.FromHandle(root);var current=saved.element;for(int i=0;i<64&&current!=null;i++){if(current.Equals(rootElement))return saved.element;current=TreeWalker.RawViewWalker.GetParent(current);}throw new Refusal("TARGET_CHANGED","Control is no longer inside the selected window");
+  var cache=new CacheRequest();cache.TreeScope=TreeScope.Element;
+  foreach(var property in new[]{AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty,AutomationElement.NativeWindowHandleProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.NameProperty})cache.Add(property);
+  var element=saved.element.GetUpdatedCache(cache);
+  if(!Flag(element,AutomationElement.IsEnabledProperty))Refuse("ELEMENT_UNAVAILABLE","Control is disabled");
+  if(Flag(element,AutomationElement.IsOffscreenProperty))Refuse("ELEMENT_OFFSCREEN","Control is outside the current viewport; scroll or select its tab first");
+  var child=new IntPtr((int)Cached(element,AutomationElement.NativeWindowHandleProperty,0));if(child!=IntPtr.Zero&&Root(child)==root)return element;
+  var rootElement=AutomationElement.FromHandle(root);var current=element;for(int i=0;i<64&&current!=null;i++){if(current.Equals(rootElement))return element;current=TreeWalker.RawViewWalker.GetParent(current);}throw new Refusal("TARGET_CHANGED","Control is no longer inside the selected window");
  }
  static void BackgroundFocusCheck(IntPtr root,bool wasBackground){if(wasBackground&&Root(GetForegroundWindow())==root)throw new Exception("INPUT_RESULT_UNKNOWN: background target acquired foreground; inspect before further input");}
  static string ClassName(IntPtr h){var text=new StringBuilder(256);GetClassName(h,text,text.Capacity);return text.ToString();}
  static void ChromeClick(IntPtr root,AutomationElement element){
-  var bounds=element.Current.BoundingRectangle;if(bounds.IsEmpty||bounds.Width<=0||bounds.Height<=0)Refuse("CLICK_UNSUPPORTED","The control has no click bounds");
+  var bounds=(System.Windows.Rect)Cached(element,AutomationElement.BoundingRectangleProperty,System.Windows.Rect.Empty);if(bounds.IsEmpty||bounds.Width<=0||bounds.Height<=0)Refuse("CLICK_UNSUPPORTED","The control has no click bounds");
   var point=new POINT{x=(int)(bounds.Left+bounds.Width/2),y=(int)(bounds.Top+bounds.Height/2)};var candidates=new List<IntPtr>();
   EnumChildWindows(root,(h,p)=>{RECT rect;if(IsWindowVisible(h)&&ClassName(h)=="Chrome_RenderWidgetHostHWND"&&GetWindowRect(h,out rect)&&point.x>=rect.left&&point.x<rect.right&&point.y>=rect.top&&point.y<rect.bottom)candidates.Add(h);return true;},IntPtr.Zero);
   if(candidates.Count!=1)Refuse("CLICK_UNSUPPORTED","No unique Chrome rendering HWND owns this control; use an authorized keyboard action");
@@ -112,15 +118,15 @@ class StillhandDesktop {
   if(name=="set_value"){
    if(!e.TryGetCurrentPattern(ValuePattern.Pattern,out pattern)||((ValuePattern)pattern).Current.IsReadOnly)Refuse("FILL_UNSUPPORTED","Control has no writable value");
    string value=Text(p,"value");if(value.Length>65536)Refuse("VALUE_TOO_LONG","Field value exceeds limit");
-   var edit=new IntPtr(e.Current.NativeWindowHandle);var editClass=new StringBuilder(256);if(edit!=IntPtr.Zero)GetClassName(edit,editClass,editClass.Capacity);
+   var edit=new IntPtr((int)Cached(e,AutomationElement.NativeWindowHandleProperty,0));var editClass=new StringBuilder(256);if(edit!=IntPtr.Zero)GetClassName(edit,editClass,editClass.Capacity);
    if(edit!=IntPtr.Zero&&Root(edit)==root&&editClass.ToString().IndexOf("EDIT",StringComparison.OrdinalIgnoreCase)>=0){IntPtr result;if(SendMessageTimeout(edit,0xC,IntPtr.Zero,value,2,1000,out result)==IntPtr.Zero)throw new Exception("INPUT_RESULT_UNKNOWN: native text replacement did not finish");}
    else if(!background)((ValuePattern)pattern).SetValue(value);
    else Refuse("SILENT_ROUTE_UNAVAILABLE","This value provider has no admitted silent background route");
   }else{
-   var child=new IntPtr(e.Current.NativeWindowHandle);var cls=new StringBuilder(256);if(child!=IntPtr.Zero)GetClassName(child,cls,cls.Capacity);
+   var child=new IntPtr((int)Cached(e,AutomationElement.NativeWindowHandleProperty,0));var cls=new StringBuilder(256);if(child!=IntPtr.Zero)GetClassName(child,cls,cls.Capacity);
    // WinForms' Invoke provider activates the form before firing Click; a button command does not focus it.
    if(ClassName(root).StartsWith("Chrome_",StringComparison.Ordinal))ChromeClick(root,e);
-   else if(e.Current.ControlType==ControlType.Button&&child!=IntPtr.Zero&&Root(child)==root&&cls.ToString().IndexOf("BUTTON",StringComparison.OrdinalIgnoreCase)>=0){if(!PostMessage(GetParent(child),0x111,new IntPtr(GetDlgCtrlID(child)&0xffff),child))throw new Exception("INPUT_RESULT_UNKNOWN: button command was not queued");}
+   else if((ControlType)Cached(e,AutomationElement.ControlTypeProperty,ControlType.Custom)==ControlType.Button&&child!=IntPtr.Zero&&Root(child)==root&&cls.ToString().IndexOf("BUTTON",StringComparison.OrdinalIgnoreCase)>=0){if(!PostMessage(GetParent(child),0x111,new IntPtr(GetDlgCtrlID(child)&0xffff),child))throw new Exception("INPUT_RESULT_UNKNOWN: button command was not queued");}
    else if(background)Refuse("SILENT_ROUTE_UNAVAILABLE","This control has no admitted silent background click route");
    else if(e.TryGetCurrentPattern(InvokePattern.Pattern,out pattern))((InvokePattern)pattern).Invoke();
    else if(e.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern))((SelectionItemPattern)pattern).Select();
@@ -129,6 +135,36 @@ class StillhandDesktop {
    else Refuse("CLICK_UNSUPPORTED","Control exposes no semantic action");
   }
   BackgroundFocusCheck(root,background);pendingBackgroundRoot=background?root:IntPtr.Zero;return new{route=name=="set_value"?"native-value-pattern":"native-semantic-action",delivery=new{mode="not_applicable"},effect="unverifiable"};
+ }
+ static long Message(IntPtr h,uint message,int argument,bool input=false){
+  IntPtr result;if(SendNativeMessage(h,message,new IntPtr(argument),IntPtr.Zero,2,1000,out result)==IntPtr.Zero){if(input)throw new Exception("INPUT_RESULT_UNKNOWN: native message timed out; do not replay input");Refuse("ELEMENT_UNAVAILABLE","Native control state could not be read");}return result.ToInt64();
+ }
+ static bool HasTargetFocus(IntPtr root){var focus=new GUI{size=Marshal.SizeOf(typeof(GUI))};if(!GetGUIThreadInfo(0,ref focus))Refuse("TARGET_FOCUS_UNKNOWN","Current keyboard focus could not be established");return Root(GetForegroundWindow())==root||Root(focus.focus)==root;}
+ static object Scroll(Dictionary<string,object> p){
+  var root=Window(p);if(IsIconic(root)||!IsWindowVisible(root))Refuse("WINDOW_MINIMIZED","Silent scrolling does not restore or show windows");
+  var element=Element(p,root);var target=new IntPtr((int)Cached(element,AutomationElement.NativeWindowHandleProperty,0));uint pid;GetWindowThreadProcessId(target,out pid);
+  if(target==IntPtr.Zero||pid!=Number(p,"pid")||Root(target)!=root)Refuse("TARGET_MISMATCH","Exact native scroll control is unavailable");
+  string direction=Text(p,"direction"),by=Text(p,"by","line"),cls=ClassName(target),route,unit;int count=Number(p,"amount",1);bool vertical=direction=="down"||direction=="up",down=direction=="down"||direction=="right";double before,after;
+  if(count<1||count>10||(!vertical&&direction!="left"&&direction!="right")||(by!="line"&&by!="page"))Refuse("SCROLL_ARGUMENTS","Invalid scroll direction or granularity");
+  if(HasTargetFocus(root))Refuse("TARGET_IN_USE","The user currently owns this target; no scroll was sent");
+
+  if(cls.IndexOf("LISTBOX",StringComparison.OrdinalIgnoreCase)>=0){
+   int style=GetWindowStyle(target,-16);if(!vertical||(style&0x200)!=0)Refuse("SCROLL_UNSUPPORTED","This route requires a single-column vertical list");
+   before=Message(target,0x18e,0);long items=Message(target,0x18b,0);int step=1;
+   if(by=="page"){if((style&0x20)!=0)Refuse("SCROLL_UNSUPPORTED","Variable-height page scrolling is not admitted");RECT rect;if(!GetClientRect(target,out rect))Refuse("SCROLL_UNSUPPORTED","List viewport is unknown");long height=Message(target,0x1a1,0);if(height<=0)Refuse("SCROLL_UNSUPPORTED","List item height is unknown");step=Math.Max(1,(rect.bottom-rect.top)/(int)height);}
+   if(before<0||items<1)Refuse("SCROLL_UNSUPPORTED","List position is unavailable");
+   int wanted=(int)Math.Max(0,Math.Min(items-1,before+(down?1:-1)*step*count));
+   // WM_VSCROLL can focus a native list box. Set its viewport index without selecting or focusing an item.
+   if(Message(target,0x197,wanted,true)<0)throw new Exception("INPUT_RESULT_UNKNOWN: list viewport replacement was not confirmed");
+   after=Message(target,0x18e,0);route="listbox-top-index-message";unit="item";
+  }else if(cls=="UIItemsView"){
+   if(by!="line")Refuse("EXPLORER_PAGE_SCROLL_UNSUPPORTED","Explorer background scrolling accepts native wheel notches");object raw;if(!element.TryGetCurrentPattern(ScrollPattern.Pattern,out raw))Refuse("SCROLL_UNSUPPORTED","No scroll position is exposed");var pattern=(ScrollPattern)raw;before=vertical?pattern.Current.VerticalScrollPercent:pattern.Current.HorizontalScrollPercent;if(before<0)Refuse("SCROLL_UNSUPPORTED","This direction is unavailable");
+   var bounds=(System.Windows.Rect)Cached(element,AutomationElement.BoundingRectangleProperty,System.Windows.Rect.Empty);int x=(int)(bounds.Left+bounds.Width/2),y=(int)(bounds.Top+bounds.Height/2),delta=(vertical?(down?-120:120):(down?120:-120))*count;
+   if(!PostMessage(target,vertical?0x20Au:0x20Eu,new IntPtr(delta<<16),new IntPtr((y<<16)|(x&0xffff))))throw new Exception("INPUT_RESULT_UNKNOWN: wheel message delivery failed");
+   after=before;for(int i=0;i<20&&after==before;i++){Thread.Sleep(25);after=vertical?pattern.Current.VerticalScrollPercent:pattern.Current.HorizontalScrollPercent;}route="explorer-wheel-message";unit="wheel-notch";
+  }else{Refuse("SILENT_ROUTE_UNAVAILABLE","No admitted silent scroll route exists for this control");return null;}
+  if(HasTargetFocus(root))throw new Exception("INPUT_RESULT_UNKNOWN: scroll target acquired focus; inspect before further input");pendingBackgroundRoot=root;
+  return new{route=route,nativeProof=new{route=route,unit=unit,before=before,after=after,moved=before!=after,targetRemainedBackground=true},delivery=new{mode="background"},effect="unverifiable"};
  }
  static ushort Key(string name){
   string key=name.ToUpperInvariant().Replace("_","").Replace("-","");
@@ -154,7 +190,7 @@ class StillhandDesktop {
    if(name=="hotkey"&&keys.Count>1)Refuse("background_unavailable","Modifier shortcuts require authorized foreground delivery");
    var cls=new StringBuilder(256);GetClassName(root,cls,cls.Capacity);
    if(cls.ToString().StartsWith("Chrome_",StringComparison.Ordinal))Refuse("background_unavailable","Chrome raw keyboard delivery requires authorized foreground input");
-   IntPtr destination=e==null?root:new IntPtr(e.Current.NativeWindowHandle);uint actualPid;GetWindowThreadProcessId(destination,out actualPid);
+   IntPtr destination=e==null?root:new IntPtr((int)Cached(e,AutomationElement.NativeWindowHandleProperty,0));uint actualPid;GetWindowThreadProcessId(destination,out actualPid);
    if(destination==IntPtr.Zero||actualPid!=Number(p,"pid")||Root(destination)!=root)Refuse("background_unavailable","No exact native child input target is available");
    if(name=="type_text"){var childClass=new StringBuilder(256);GetClassName(destination,childClass,childClass.Capacity);if(childClass.ToString().IndexOf("EDIT",StringComparison.OrdinalIgnoreCase)<0)Refuse("background_unavailable","Raw background text requires an exact native edit control");foreach(char ch in text)if(!PostMessage(destination,0x102,new IntPtr(ch),IntPtr.Zero))throw new Exception("INPUT_RESULT_UNKNOWN: text message failed");}
    else{foreach(ushort key in keys)if(!PostMessage(destination,0x100,new IntPtr(key),IntPtr.Zero))throw new Exception("INPUT_RESULT_UNKNOWN: key message failed");for(int i=keys.Count-1;i>=0;i--)if(!PostMessage(destination,0x101,new IntPtr(keys[i]),new IntPtr(unchecked((int)0xC0000001))))throw new Exception("INPUT_RESULT_UNKNOWN: key release message failed");}
@@ -180,8 +216,7 @@ class StillhandDesktop {
   return new{status=unknown?"unknown":"satisfied"};
  }
  static object Health(){bool interactive=Process.GetCurrentProcess().SessionId!=0&&GetForegroundWindow()!=IntPtr.Zero;bool accessibility;try{accessibility=AutomationElement.RootElement.Current.ProcessId>=0;}catch{accessibility=false;}return new{platform="win32",engine="stillhand-native",overall=interactive&&accessibility?"ok":"failed",checks=new[]{new{name="platform_supported",status="pass"},new{name="session_active",status=interactive?"pass":"fail"},new{name="ax_capability",status=accessibility?"pass":"fail"}}};}
- static object ScrollTarget(Dictionary<string,object> p){var root=Window(p);var element=Element(p,root);return new{pid=Number(p,"pid"),window_id=root.ToInt64(),role=element.Current.ControlType.ProgrammaticName.Replace("ControlType.",""),label=element.Current.Name,started=Started(Number(p,"pid"))};}
- static object Dispatch(string name,Dictionary<string,object> p){switch(name){case"health_report":return Health();case"describe_window":return Describe(p);case"list_windows":return Windows();case"get_window_state":return Observe(p);case"scroll_target":return ScrollTarget(p);case"set_value":case"click":return Act(name,p);case"press_key":case"hotkey":case"type_text":return Keyboard(name,p);case"verify_state":return Verify(p);default:throw new Refusal("CAPABILITY_UNAVAILABLE","Unknown native command");}}
+ static object Dispatch(string name,Dictionary<string,object> p){switch(name){case"health_report":return Health();case"describe_window":return Describe(p);case"list_windows":return Windows();case"get_window_state":return Observe(p);case"scroll":return Scroll(p);case"set_value":case"click":return Act(name,p);case"press_key":case"hotkey":case"type_text":return Keyboard(name,p);case"verify_state":return Verify(p);default:throw new Refusal("CAPABILITY_UNAVAILABLE","Unknown native command");}}
  [MTAThread] static void Main(){
   SetProcessDpiAwarenessContext(new IntPtr(-4));
   Console.InputEncoding=new UTF8Encoding(false);Console.OutputEncoding=new UTF8Encoding(false);string line;

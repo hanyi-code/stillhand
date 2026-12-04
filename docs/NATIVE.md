@@ -18,7 +18,7 @@ By default, `STILLHAND_APPROVAL_POLICY=task` delegates task authorization to the
 
 ## Input routes
 
-- **Windows:** structured UI Automation targets with admitted native message routes for background controls. Chrome web controls use the exact renderer HWND. Generic providers without an admitted silent route are refused in the background. Explorer UIItemsView scrolling uses native wheel notches (`by: "line"`); page granularity is not supported on that route.
+- **Windows:** structured UI Automation targets with admitted native message routes for background controls. Chrome web controls use the exact renderer HWND. Native list boxes use viewport-index messages in the persistent helper; page scrolling requires fixed item heights and multi-column/horizontal list routes are refused. Generic providers without an admitted silent route are refused in the background. Explorer UIItemsView scrolling uses native wheel notches (`by: "line"`); page granularity is not supported on that route.
 - **macOS:** AX actions and values for semantic input. Background raw keyboard events require exact AX/native window correlation and the application's internal focused window/control. Named shortcuts use ANSI physical key positions; text uses Unicode events.
 - **Linux:** AT-SPI for semantic actions and editable text. Raw background keys require an unambiguous X11 target and application acceptance of synthetic events. Wayland restrictions are not bypassed.
 
