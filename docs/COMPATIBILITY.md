@@ -16,6 +16,6 @@ Accessibility providers and application callbacks can have their own side effect
 
 ## Verification levels
 
-CI covers protocol, scheduling, policy and platform-specific compilation or adapter logic. It does not certify GUI behavior. Windows has been exercised with selected native controls and browser routes. macOS and Linux still require application-level verification on real hardware; cross-platform CI success must not be presented as that verification.
+CI covers protocol, scheduling, policy, native compilation and adapter logic, plus an isolated Linux GTK/AT-SPI desktop fixture. macOS tests compare batched AX fields with the individual-read fallback without granting OS permissions. This does not certify arbitrary desktop applications. Windows has been exercised with selected native controls and browser routes. macOS and Linux still require application-level verification on real hardware; cross-platform CI success must not be presented as that verification.
 
 When reporting compatibility, include the OS, application and versions, action, result and whether target focus changed. Keep private traces and desktop content out of public reports. See [CONTRIBUTING.md](../CONTRIBUTING.md) for native input validation requirements.

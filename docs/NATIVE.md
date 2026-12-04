@@ -16,13 +16,13 @@ Windows and macOS helpers are compiled on first use and cached using a source di
 
 By default, `STILLHAND_APPROVAL_POLICY=task` delegates task authorization to the trusted MCP host, without extra application/action prompts. Set it to `prompt` to require additional process-scoped application consent and consent for every explicit foreground keyboard operation. Tools cannot change this policy. Target ownership, OS permissions and silent defaults remain enforced under either policy. Custom executors keep their own host-forwarded permission requests.
 
-Exact Windows selectors are resolved natively before input. The complete window is still observed after the action; target queries never replace public full-window observations.
+Exact selectors are resolved natively before input. Automatic feedback verifies filled controls directly and keeps full-window views for other actions and explicit postconditions. Public observe requests remain full-window observations.
 
 Windows window-scoped keyboard requests without a control selector rely on dispatch-time native window validation. They retain full post-input observations and explicit postconditions; without a fresh pre-input baseline, execution alone is not reported as an observed effect.
 
 ## Input routes
 
-Windows can read back an exact observed control through its opaque token after input. It rechecks window/process identity and control ownership, refreshes semantic fields, and returns explicit control scope with incomplete window state. The adapter falls back to a fresh window observation if the control is no longer available. Other adapters continue to return window state.
+All native adapters can refresh an exact observed control through its opaque token. They retain process/window identity and ancestry checks and mark control scope as incomplete window state. macOS batches AX attribute reads and falls back to individual reads when required. Linux refreshes AT-SPI metadata and reads each control's state set once per snapshot. Unavailable controls fall back to fresh window state.
 
 - **Windows:** structured UI Automation targets with admitted native message routes for background controls. Chrome web controls use the exact renderer HWND. Native list boxes use viewport-index messages in the persistent helper; page scrolling requires fixed item heights and multi-column/horizontal list routes are refused. Generic providers without an admitted silent route are refused in the background. Explorer UIItemsView scrolling uses native wheel notches (`by: "line"`); page granularity is not supported on that route.
 - **macOS:** AX actions and values for semantic input. Background raw keyboard events require exact AX/native window correlation and the application's internal focused window/control. Named shortcuts use ANSI physical key positions; text uses Unicode events.

@@ -1,6 +1,6 @@
 {
   "name": "stillhand-mcp",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "description": "Background desktop actions with atomic per-device steps and isolated request cancellation over MCP.",
   "license": "MIT",
   "type": "module",

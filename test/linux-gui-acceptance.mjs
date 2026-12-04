@@ -1,0 +1,21 @@
+import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {fileURLToPath} from 'node:url';
+import {McpClient} from '../lib/mcp-client.mjs';
+if(process.platform!=='linux')throw Error('This acceptance requires Linux and an isolated test desktop.');
+const dir=await fs.mkdtemp(path.join(os.tmpdir(),'stillhand-gtk-')),title='Stillhand acceptance '+path.basename(dir),start=Date.now();
+const child=spawn(process.env.STILLHAND_PYTHON??'/usr/bin/python3',[fileURLToPath(new URL('./helpers/gtk-fixture.py',import.meta.url)),dir,title],{stdio:['ignore','ignore','inherit']});
+const client=new McpClient({command:process.execPath,args:[fileURLToPath(new URL('../server.mjs',import.meta.url))],timeoutMs:30000}),rows=[];
+async function telemetry(){try{return JSON.parse(await fs.readFile(path.join(dir,'state.json'),'utf8'));}catch{return null;}}
+async function wait(check){for(let n=0;n<200;n++){const state=await telemetry();if(state&&check(state))return state;await new Promise(r=>setTimeout(r,50));}throw Error('GTK fixture state did not satisfy acceptance.');}
+try{
+ await wait(s=>s.front_active&&!s.back_active);await client.connect();await client.call('devices');let selected;
+ for(let n=0;n<100&&!selected;n++){const list=(await client.call('windows')).structuredContent.windows;selected=list.find(w=>w.pid===child.pid&&w.title===title);if(!selected)await new Promise(r=>setTimeout(r,50));}assert.ok(selected);
+ const target={pid:selected.pid,window_id:selected.window_id};await client.call('observe',target);
+ for(const spec of [
+  {operation:'fill',selector:{role:'Edit',label:'Input'},value:'后台中文',check:s=>s.value==='后台中文',scope:'control'},
+  {operation:'click',selector:{role:'Button',label:'Counter'},check:s=>s.clicks===1,scope:'window'},
+  {operation:'scroll',selector:{role:'ScrollBar',label:'Scroll meter'},direction:'down',amount:1,check:s=>s.scroll>0,scope:'window'},
+  {operation:'fill',selector:{role:'Edit',label:'Input'},value:'验收完成',expect:[{element:{selector:{role:'Edit',label_contains:'Input'},value_equals:'验收完成'}}],check:s=>s.value==='验收完成',scope:'window'}
+ ]){const {check,scope,...args}=spec,t=Date.now(),r=(await client.call('perform',{...target,...args})).structuredContent;assert.equal(r.observation.scope,scope);const state=await wait(check);assert.equal(state.back_active,false);assert.equal(state.front_active,true);if(args.operation==='fill')assert.equal(r.status,'verified');rows.push({operation:args.operation,scope,status:r.status,ms:Date.now()-t});}
+ const r=(await client.call('keyboard',{...target,operation:'key',key:'F7'})).structuredContent;assert.equal(r.observation.scope,'window');const state=await wait(s=>s.keys===1);assert.equal(state.back_active,false);assert.equal(state.front_active,true);
+ console.log(JSON.stringify({status:'passed',actions:rows,keyboard:'passed',elapsedMs:Date.now()-start}));
+}finally{await client.close();await fs.writeFile(path.join(dir,'exit'),'exit');for(let n=0;n<100&&child.exitCode===null;n++)await new Promise(r=>setTimeout(r,50));if(child.exitCode===null)child.kill();assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('stillhand-gtk-'));await fs.rm(dir,{recursive:true,force:true});}

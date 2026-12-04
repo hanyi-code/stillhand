@@ -1,10 +1,16 @@
 """Stillhand's AT-SPI adapter. Uses OS accessibility bindings, never another control engine."""
+from collections import deque
 import ctypes as C
 import ctypes.util
 import json
 import os
 import sys
 
+
+ROLES = {'push button': 'Button', 'button': 'Button', 'entry': 'Edit', 'password text': 'Edit',
+                 'text': 'Edit', 'link': 'Hyperlink', 'document web': 'Document', 'document frame': 'Document',
+                 'scroll pane': 'Pane', 'scroll bar': 'ScrollBar', 'list': 'List', 'list item': 'ListItem',
+                 'table': 'DataGrid', 'page tab': 'TabItem', 'check box': 'CheckBox', 'combo box': 'ComboBox'}
 
 class Refusal(Exception):
     def __init__(self, code, message):
@@ -144,7 +150,13 @@ class Desktop:
         self.windows, self.tokens, self.snapshot = {}, {}, 0
         self.window_serial = 0
 
+    def refresh(self, item):
+        clear = getattr(item, 'clear_cache_single', None) or getattr(item, 'clear_cache', None)
+        if clear:
+            clear()
+
     def state(self, item, name):
+        self.refresh(item)
         return item.get_state_set().contains(getattr(self.api.StateType, name))
 
     def children(self, item, maximum=500):
@@ -155,9 +167,12 @@ class Desktop:
 
     def list_windows(self):
         desktop, output, live = self.api.get_desktop(0), [], {}
+        self.refresh(desktop)
         for app in self.children(desktop):
+            self.refresh(app)
             for item in self.children(app):
                 try:
+                    self.refresh(item)
                     role = item.get_role_name().lower()
                     if role not in ('frame', 'dialog', 'window', 'alert'):
                         continue
@@ -199,7 +214,42 @@ class Desktop:
         action = item.get_action_iface()
         return [(i, action.get_action_name(i).lower()) for i in range(action.get_n_actions())] if action else []
 
-    def observe(self, args):
+    def snapshot_row(self, item, index, token, role_name=None, label=None):
+        if role_name is None:
+            self.refresh(item)
+        role_name = role_name or item.get_role_name().lower()
+        if role_name in ('', 'invalid', 'unknown'):
+            raise RuntimeError('The accessible role could not be read.')
+        states = item.get_state_set()
+        state = lambda key: states.contains(getattr(self.api.StateType, key))
+        actions = ['invoke'] if any(name in ('click', 'press', 'activate', 'jump')
+                                   for _, name in self.action_names(item)) else []
+        editable, text = item.get_editable_text_iface(), item.get_text_iface()
+        if editable:
+            actions.append('set_value')
+        value = item.get_value_iface() if role_name == 'scroll bar' else None
+        if value:
+            actions.append('scroll')
+        row = dict(element_index=index, element_token=token, role=ROLES.get(role_name, 'Group'),
+                   label=(item.get_name() or '') if label is None else label, enabled=state('ENABLED'),
+                   selected=state('SELECTED'), focused=state('FOCUSED'), actions=actions)
+        if text and role_name in ('text', 'entry', 'password text') and not state('PROTECTED'):
+            row['value'] = text.get_text(0, min(text.get_character_count(), 65536))
+        component = item.get_component_iface()
+        if component:
+            rect = component.get_extents(self.api.CoordType.SCREEN)
+            row['frame'] = dict(x=rect.x, y=rect.y, w=rect.width, h=rect.height)
+        if value:
+            row['value'] = str(value.get_current_value())
+        return row
+
+    def check_pending_focus(self, root):
+        if getattr(self, 'pending_background', None) == root:
+            self.pending_background = None
+            if self.state(root, 'ACTIVE'):
+                raise RuntimeError('INPUT_RESULT_UNKNOWN: background target acquired focus; inspect state.')
+
+    def observe(self, args, selector=None):
         if args.get('include_screenshot'):
             refuse('SCREENSHOT_UNAVAILABLE', 'The AT-SPI adapter returns structured accessibility observations.')
         root = self.window(args)
@@ -207,53 +257,84 @@ class Desktop:
         self.snapshot += 1
         sid = 'atspi-%d' % self.snapshot
         maximum = min(500, max(1, args.get('max_elements', 500)))
-        queue, rows, scanned = list(self.children(root)), [], 0
-        roles = {'push button': 'Button', 'button': 'Button', 'entry': 'Edit', 'password text': 'Edit',
-                 'text': 'Edit', 'link': 'Hyperlink', 'document web': 'Document', 'document frame': 'Document',
-                 'scroll pane': 'Pane', 'scroll bar': 'ScrollBar', 'list': 'List', 'list item': 'ListItem',
-                 'table': 'DataGrid', 'page tab': 'TabItem', 'check box': 'CheckBox', 'combo box': 'ComboBox'}
+        queue, rows, scanned, incomplete = deque(), [], 0, False
+        started = process_identity(args['pid'])[0]
+
+        def enqueue(item):
+            nonlocal incomplete
+            count = max(0, item.get_child_count())
+            incomplete |= count > 500
+            for index in range(min(500, count)):
+                child = item.get_child_at_index(index)
+                if child is None:
+                    incomplete = True
+                else:
+                    queue.append(child)
+
+        minimized = self.state(root, 'ICONIFIED')
+        if not minimized:
+            enqueue(root)
         while queue and len(rows) < maximum and scanned < 2000:
-            item = queue.pop(0)
+            item = queue.popleft()
             scanned += 1
             try:
-                names, actions = self.action_names(item), []
-                if any(name in ('click', 'press', 'activate', 'jump') for _, name in names):
-                    actions.append('invoke')
-                editable, text = item.get_editable_text_iface(), item.get_text_iface()
-                if editable:
-                    actions.append('set_value')
-                role_name = item.get_role_name().lower()
-                if role_name == 'scroll bar' and item.get_value_iface() and self.state(item, 'EDITABLE'):
-                    actions.append('scroll')
-                index, token = len(rows), sid + ':' + str(len(rows))
-                row = dict(element_index=index, element_token=token, role=roles.get(role_name, 'Group'),
-                           label=item.get_name() or '', enabled=self.state(item, 'ENABLED'),
-                           selected=self.state(item, 'SELECTED'), focused=self.state(item, 'FOCUSED'), actions=actions)
-                if text and role_name in ('text', 'entry', 'password text') and not self.state(item, 'PROTECTED'):
-                    row['value'] = text.get_text(0, min(text.get_character_count(), 65536))
-                component = item.get_component_iface()
-                if component:
-                    rect = component.get_extents(self.api.CoordType.SCREEN)
-                    row['frame'] = dict(x=rect.x, y=rect.y, w=rect.width, h=rect.height)
-                if role_name == 'scroll bar' and item.get_value_iface():
-                    row['value'] = str(item.get_value_iface().get_current_value())
-                self.tokens[token] = (item, args['pid'], args['window_id'], process_identity(args['pid'])[0])
+                self.refresh(item)
+                enqueue(item)
+                role_name, label = item.get_role_name().lower(), item.get_name() or ''
+                if selector:
+                    role = ROLES.get(role_name, 'Group')
+                    if role != selector['role'] or label != selector['label']:
+                        continue
+                token = sid + ':' + str(len(rows))
+                row = self.snapshot_row(item, len(rows), token, role_name, label)
+                self.tokens[token] = (item, args['pid'], args['window_id'], started)
                 rows.append(row)
-                queue.extend(self.children(item, maximum))
             except Exception:
-                continue
+                incomplete = True
+        self.window(dict(args, expected_started=started))
+        self.check_pending_focus(root)
+        complete = not queue and not incomplete and not minimized
         return dict(pid=args['pid'], window_id=args['window_id'], snapshot_id=sid, elements=rows,
-                    elements_complete=not queue, truncated=bool(queue))
+                    scope='selector' if selector else 'window', selector_scope=selector,
+                    elements_complete=complete, truncated=bool(queue) or incomplete, minimized=minimized)
 
-    def element(self, args, root):
+    def read_control(self, args):
+        root = self.window(args)
+        try:
+            item = self.element(args, root, check_enabled=False)
+        except Refusal as error:
+            if error.code == 'TARGET_CHANGED':
+                return self.observe(args)
+            raise
+        if self.state(root, 'ICONIFIED'):
+            return self.observe(args)
+        source = args['element_token']
+        started = process_identity(args['pid'])[0]
+        self.snapshot += 1
+        sid = 'atspi-%d' % self.snapshot
+        token = sid + ':0'
+        try:
+            row = self.snapshot_row(item, 0, token)
+        except Exception:
+            return self.observe(args)
+        self.window(dict(args, expected_started=started))
+        self.check_pending_focus(root)
+        self.tokens.clear()
+        self.tokens[token] = (item, args['pid'], args['window_id'], started)
+        return dict(pid=args['pid'], window_id=args['window_id'], snapshot_id=sid, scope='control',
+                    source_element_token=source, elements=[row], elements_complete=False, truncated=False)
+
+    def element(self, args, root, check_enabled=True):
         saved = self.tokens.get(args.get('element_token'))
         if not saved or saved[1:] != (args['pid'], args['window_id'], process_identity(args['pid'])[0]):
             refuse('STALE_OBSERVATION', 'Observe the selected window again.')
         item = saved[0]
         current = item
         for _ in range(64):
+            if current:
+                self.refresh(current)
             if current == root:
-                if not self.state(item, 'ENABLED'):
+                if check_enabled and not self.state(item, 'ENABLED'):
                     refuse('ELEMENT_UNAVAILABLE', 'The selected control is disabled.')
                 return item
             current = current.get_parent() if current else None
@@ -294,7 +375,13 @@ class Desktop:
                 raise RuntimeError('INPUT_RESULT_UNKNOWN: AT-SPI action was not confirmed.')
         if not was_active and self.state(root, 'ACTIVE'):
             raise RuntimeError('INPUT_RESULT_UNKNOWN: background target acquired focus; inspect before further input.')
-        return dict(route='native-atspi-' + name, effect='unverifiable', delivery=dict(mode='not_applicable'))
+        self.pending_background = None if was_active else root
+        result = dict(route='native-atspi-' + name, effect='unverifiable', delivery=dict(mode='not_applicable'))
+        if name == 'scroll':
+            actual = value.get_current_value()
+            result['nativeProof'] = dict(before=old, after=actual, moved=old != actual,
+                                         targetRemainedBackground=not was_active and not self.state(root, 'ACTIVE'))
+        return result
 
     def keyboard(self, name, args):
         root = self.window(args)
@@ -379,6 +466,10 @@ class Desktop:
             return self.list_windows()
         if name == 'describe_window':
             return self.describe(args)
+        if name == 'get_control_state':
+            return self.read_control(args)
+        if name == 'get_target_state':
+            return self.observe(args, args['selector_scope'])
         if name == 'get_window_state':
             return self.observe(args)
         if name in ('click', 'set_value', 'scroll'):

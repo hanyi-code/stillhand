@@ -79,6 +79,49 @@ class NativeLinuxTests(unittest.TestCase):
         self.assertEqual(error.exception.code, 'STALE_OBSERVATION')
         self.assertEqual(self.button.clicked, 0)
 
+    def test_control_readback_is_fresh_and_does_not_walk_unrelated_descendants(self):
+        token = self.token('Input')
+        self.entry.value = '新值'
+        self.button.get_child_count = lambda: self.fail('Readback scanned an unrelated control')
+        result = self.engine.dispatch('get_control_state', dict(self.target, element_token=token))
+        self.assertEqual(result['scope'], 'control')
+        self.assertFalse(result['elements_complete'])
+        self.assertEqual(result['source_element_token'], token)
+        self.assertEqual(result['elements'][0]['value'], '新值')
+
+    def test_control_readback_invalidates_cached_accessibility_metadata(self):
+        token = self.token('Input')
+        self.entry.cached_name = 'Input'
+        self.entry.name = 'Updated input'
+        self.entry.get_name = lambda: self.entry.cached_name
+        self.entry.clear_cache_single = lambda: setattr(self.entry, 'cached_name', self.entry.name)
+        result = self.engine.read_control(dict(self.target, element_token=token))
+        self.assertEqual(result['elements'][0]['label'], 'Updated input')
+
+    def test_scoped_selector_refuses_to_claim_uniqueness_when_the_walk_is_clipped(self):
+        self.window.children = [Item('entry', 'Duplicate')] + [Item('entry', str(n)) for n in range(499)] + [Item('entry', 'Duplicate')]
+        for child in self.window.children:
+            child.parent = self.window
+        result = self.engine.dispatch('get_target_state', dict(self.target, selector_scope={'role':'Edit', 'label':'Duplicate'}))
+        self.assertFalse(result['elements_complete'])
+        self.assertEqual(result['scope'], 'selector')
+
+    def test_scoped_readback_does_not_follow_a_reparented_control(self):
+        token = self.token('Input')
+        self.window.children.remove(self.entry)
+        self.entry.parent = Item('frame', 'Other')
+        result = self.engine.dispatch('get_control_state', dict(self.target, element_token=token))
+        self.assertEqual(result['scope'], 'window')
+        self.assertFalse(any(row['label'] == 'Input' for row in result['elements']))
+
+    def test_incomplete_child_walk_never_claims_complete_window_state(self):
+        self.window.children = [Item('entry', str(n)) for n in range(501)]
+        for child in self.window.children:
+            child.parent = self.window
+        result = self.engine.observe(self.target)
+        self.assertFalse(result['elements_complete'])
+        self.assertTrue(result['truncated'])
+
     def test_background_caret_insertion_uses_utf8_byte_count(self):
         self.entry.flags.add('FOCUSED')
         result = self.engine.keyboard('type_text', dict(self.target, text='中文', delivery_mode='background'))
