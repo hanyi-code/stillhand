@@ -144,17 +144,9 @@ class StillhandDesktop {
  }
  static void BackgroundFocusCheck(IntPtr root,bool wasBackground){if(wasBackground&&Root(GetForegroundWindow())==root)throw new Exception("INPUT_RESULT_UNKNOWN: background target acquired foreground; inspect before further input");}
  static string ClassName(IntPtr h){var text=new StringBuilder(256);GetClassName(h,text,text.Capacity);return text.ToString();}
- static void ChromeClick(IntPtr root,AutomationElement element){
-  var bounds=(System.Windows.Rect)Cached(element,AutomationElement.BoundingRectangleProperty,System.Windows.Rect.Empty);if(bounds.IsEmpty||bounds.Width<=0||bounds.Height<=0)Refuse("CLICK_UNSUPPORTED","The control has no click bounds");
-  var point=new POINT{x=(int)(bounds.Left+bounds.Width/2),y=(int)(bounds.Top+bounds.Height/2)};var candidates=new List<IntPtr>();
-  EnumChildWindows(root,(h,p)=>{RECT rect;if(IsWindowVisible(h)&&ClassName(h)=="Chrome_RenderWidgetHostHWND"&&GetWindowRect(h,out rect)&&point.x>=rect.left&&point.x<rect.right&&point.y>=rect.top&&point.y<rect.bottom)candidates.Add(h);return true;},IntPtr.Zero);
-  if(candidates.Count!=1)Refuse("CLICK_UNSUPPORTED","No unique Chrome rendering HWND owns this control; use an authorized keyboard action");
-  var target=candidates[0];if(!ScreenToClient(target,ref point))Refuse("CLICK_UNSUPPORTED","Client coordinates unavailable");
-  IntPtr position=new IntPtr((point.y<<16)|(point.x&0xffff));
-  if(!PostMessage(target,0x200,IntPtr.Zero,position)||!PostMessage(target,0x201,new IntPtr(1),position)||!PostMessage(target,0x202,IntPtr.Zero,position))throw new Exception("INPUT_RESULT_UNKNOWN: Chrome mouse message delivery was partial");
- }
+ static bool BrowserWindow(IntPtr root){string cls=ClassName(root);return cls.StartsWith("Chrome_",StringComparison.Ordinal)||cls=="MozillaWindowClass";}
  static object Act(string name,Dictionary<string,object> p){
-  IntPtr root=Window(p);if(IsIconic(root)||!IsWindowVisible(root))Refuse("WINDOW_MINIMIZED","Silent actions do not restore or show windows");var e=Element(p,root);bool background=Root(GetForegroundWindow())!=root;object pattern;
+  IntPtr root=Window(p);if(IsIconic(root)||!IsWindowVisible(root))Refuse("WINDOW_MINIMIZED","Silent actions do not restore or show windows");if(BrowserWindow(root))Refuse("BROWSER_CHANNEL_REQUIRED","Use browser_tabs, browser_observe and browser_action for browser pages. Native page input is not a silent route; no input sent");var e=Element(p,root);bool background=Root(GetForegroundWindow())!=root;object pattern;
   if(name=="set_value"){
    if(!e.TryGetCurrentPattern(ValuePattern.Pattern,out pattern)||((ValuePattern)pattern).Current.IsReadOnly)Refuse("FILL_UNSUPPORTED","Control has no writable value");
    string value=Text(p,"value");if(value.Length>65536)Refuse("VALUE_TOO_LONG","Field value exceeds limit");
@@ -165,8 +157,7 @@ class StillhandDesktop {
   }else{
    var child=new IntPtr((int)Cached(e,AutomationElement.NativeWindowHandleProperty,0));var cls=new StringBuilder(256);if(child!=IntPtr.Zero)GetClassName(child,cls,cls.Capacity);
    // WinForms' Invoke provider activates the form before firing Click; a button command does not focus it.
-   if(ClassName(root).StartsWith("Chrome_",StringComparison.Ordinal))ChromeClick(root,e);
-   else if((ControlType)Cached(e,AutomationElement.ControlTypeProperty,ControlType.Custom)==ControlType.Button&&child!=IntPtr.Zero&&Root(child)==root&&cls.ToString().IndexOf("BUTTON",StringComparison.OrdinalIgnoreCase)>=0){if(!PostMessage(GetParent(child),0x111,new IntPtr(GetDlgCtrlID(child)&0xffff),child))throw new Exception("INPUT_RESULT_UNKNOWN: button command was not queued");}
+   if((ControlType)Cached(e,AutomationElement.ControlTypeProperty,ControlType.Custom)==ControlType.Button&&child!=IntPtr.Zero&&Root(child)==root&&cls.ToString().IndexOf("BUTTON",StringComparison.OrdinalIgnoreCase)>=0){if(!PostMessage(GetParent(child),0x111,new IntPtr(GetDlgCtrlID(child)&0xffff),child))throw new Exception("INPUT_RESULT_UNKNOWN: button command was not queued");}
    else if(background)Refuse("SILENT_ROUTE_UNAVAILABLE","This control has no admitted silent background click route");
    else if(e.TryGetCurrentPattern(InvokePattern.Pattern,out pattern))((InvokePattern)pattern).Invoke();
    else if(e.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern))((SelectionItemPattern)pattern).Select();
@@ -183,6 +174,7 @@ class StillhandDesktop {
  static object Scroll(Dictionary<string,object> p){
   var root=Window(p);if(IsIconic(root)||!IsWindowVisible(root))Refuse("WINDOW_MINIMIZED","Silent scrolling does not restore or show windows");
   var element=Element(p,root);var target=new IntPtr((int)Cached(element,AutomationElement.NativeWindowHandleProperty,0));uint pid;GetWindowThreadProcessId(target,out pid);
+  if(BrowserWindow(root))Refuse("BROWSER_CHANNEL_REQUIRED","Use browser_tabs, browser_observe and browser_action for browser pages; no native scroll sent and no window restored");
   if(target==IntPtr.Zero||pid!=Number(p,"pid")||Root(target)!=root)Refuse("TARGET_MISMATCH","Exact native scroll control is unavailable");
   string direction=Text(p,"direction"),by=Text(p,"by","line"),cls=ClassName(target),route,unit;int count=Number(p,"amount",1);bool vertical=direction=="down"||direction=="up",down=direction=="down"||direction=="right";double before,after;
   if(count<1||count>10||(!vertical&&direction!="left"&&direction!="right")||(by!="line"&&by!="page"))Refuse("SCROLL_ARGUMENTS","Invalid scroll direction or granularity");

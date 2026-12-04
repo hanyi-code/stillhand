@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Add a browser companion for Chrome, Edge and Firefox, with authenticated local Native Messaging and frame-scoped page actions.
+- Verify text replacement and scroll displacement without selecting tabs or activating browser windows; retain stale-document and cancellation protections.
+- Preserve structured observations when optional screenshots are unavailable, and reject malformed native snapshots before caching them.
+- Refuse native browser page input routes that can activate a browser; use the companion instead.
+
 ## 0.2.1
 
 - Add native window closure, including minimized windows, with no restore or foreground keyboard fallback.

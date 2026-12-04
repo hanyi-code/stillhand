@@ -3,10 +3,12 @@ import fs from 'node:fs/promises';
 import {createInterface} from 'node:readline';
 import {McpClient} from './lib/mcp-client.mjs';
 import {BackgroundController} from './lib/controller.mjs';
-import {tools} from './lib/tools.mjs';
+import {tools,validate} from './lib/tools.mjs';
 import {NativeClient} from './lib/native-client.mjs';
+import {BrowserChannel} from './lib/browser-channel.mjs';
 
 const nativeExecutor=process.argv.includes('--native-executor');
+const browser=nativeExecutor?undefined:new BrowserChannel();
 const devicesFile=nativeExecutor?undefined:process.env.STILLHAND_DEVICES_FILE;
 const customDevices=!!devicesFile;
 const config=customDevices?JSON.parse(await fs.readFile(devicesFile,'utf8')):{devices:[{id:'local'}]};
@@ -46,7 +48,7 @@ const controller=nativeExecutor?{
  close:()=>devices[0].client.close()
 }:new BackgroundController(devices);
 let closing=false;
-async function close(){if(closing)return;closing=true;for(const r of requests.values())r.abort();for(const a of approvals.values())a.resolve({action:'cancel'});approvals.clear();await controller.close();}
+async function close(){if(closing)return;closing=true;for(const r of requests.values())r.abort();for(const a of approvals.values())a.resolve({action:'cancel'});approvals.clear();await Promise.allSettled([controller.close(),browser?.close()]);}
 async function receive(line){
   if(Buffer.byteLength(line)>4*1024*1024)throw Error('Request exceeds the 4 MiB limit.');
   let request;
@@ -55,7 +57,7 @@ async function receive(line){
   if(request.id===undefined){if(request.method==='notifications/cancelled')requests.get(request.params?.requestId)?.abort();return;}
   try{
     let result;
-    if(request.method==='initialize')result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:nativeExecutor?'stillhand-native-executor':'stillhand',version:'0.2.1'}};
+    if(request.method==='initialize')result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:nativeExecutor?'stillhand-native-executor':'stillhand',version:'0.3.0'}};
     else if(request.method==='ping')result={};
     else if(request.method==='tools/list')result={tools:nativeExecutor?devices[0].client.catalog:tools};
     else if(request.method==='tools/call'){
@@ -63,7 +65,7 @@ async function receive(line){
       if(requests.has(request.id))throw Error('Duplicate request ID.');
       const abort=new AbortController();requests.set(request.id,abort);
       let output;
-      try{output=await controller.call(name,args,{signal:abort.signal});}finally{requests.delete(request.id);}
+      try{if(browser&&['browser_tabs','browser_observe','browser_action'].includes(name)){validate(name,args);output=await browser.call(name,args,{signal:abort.signal});}else output=await controller.call(name,args,{signal:abort.signal});}finally{requests.delete(request.id);}
       const images=output?.images??output?.observation?.images??[];
       if(output?.images)delete output.images;
       if(output?.observation?.images)delete output.observation.images;

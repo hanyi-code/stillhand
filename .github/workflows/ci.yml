@@ -42,4 +42,7 @@ jobs:
           GDK_BACKEND: x11
         run: xvfb-run -a dbus-run-session -- sh -c 'unset NO_AT_BRIDGE; openbox --sm-disable & for attempt in $(seq 1 100); do if xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"; then exec node test/linux-gui-acceptance.mjs; fi; sleep 0.05; done; exit 1'
       - run: npm run check
+      - name: Firefox companion acceptance
+        if: runner.os == 'Linux'
+        run: node test/firefox-browser-acceptance.mjs
       - run: npm pack --dry-run

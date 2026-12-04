@@ -8,6 +8,10 @@ Stillhand includes native adapters for Windows, macOS and Linux. Input routes de
 | macOS | Accessibility and Core Graphics | Requires OS permissions. Background raw keys require exact window correlation and the application's internal focused window/control. |
 | Linux | AT-SPI and targeted X11 events | Requires an active accessibility session. Raw background keys depend on X11 correlation and application event acceptance; Wayland restrictions are respected. |
 
+## Browser pages
+
+Chrome, Edge and Firefox page actions use the [companion extension](BROWSER.md), with shared DOM code and browser-specific packaging. Native browser observation is separate from page input. Browser pages do not require OS accessibility permission; internal browser pages, native dialogs and trusted hardware-event requirements are outside this adapter.
+
 ## Window and focus behavior
 
 Default operations do not deliberately activate, show or restore a target window to make it accessible. Minimized, hidden or unavailable controls may be refused. Keyboard `auto` and `background_only` never escalate to foreground. Explicit foreground keyboard input is available only when the authorized task permits focus. Optional `prompt` policy additionally asks for that operation.

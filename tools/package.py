@@ -12,7 +12,7 @@ for name in required:
 with zipfile.ZipFile(str(destination), 'w', compression=zipfile.ZIP_DEFLATED) as bundle:
     for item in sorted(root.rglob('*')):
         relative = item.relative_to(root)
-        allowed_dirs = {'.codex-plugin', '.github', 'docs', 'examples', 'lib', 'native', 'skills', 'test', 'tools'}
+        allowed_dirs = {'browser', '.codex-plugin', '.github', 'docs', 'examples', 'lib', 'native', 'skills', 'test', 'tools'}
         allowed_files = {'server.mjs', 'package.json', '.mcp.json', 'README.md', 'README.zh-CN.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md', '.gitattributes', 'SECURITY.md', 'CHANGELOG.md', '.gitignore', '.npmignore'}
         if relative.parts[0] not in allowed_dirs and relative.as_posix() not in allowed_files:
             continue

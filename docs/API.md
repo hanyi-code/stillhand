@@ -1,5 +1,9 @@
 # MCP API and concurrency
 
+## Browser pages
+
+`browser_tabs` lists connected companion profiles and tabs. `browser_observe` requires `profile_id` and `tab_id`, with optional `frame_id`. `browser_action` additionally requires fresh `document_id`, `observation_id`, `element_id` and `operation` (`click`, `fill`, `scroll`). Fill requires `value`; scroll requires `direction`, with optional `by` and `amount`. Optional `expect` uses frame-scoped element predicates. Browser roles use WebExtensions DOM roles such as `button` and `textbox`. See [browser companion](BROWSER.md) for setup, result semantics and limits.
+
 ## Discover targets
 
 `devices` reports configured executors and the native adapter's current platform/session/accessibility checks. `windows` lists live window identities. `observe` takes an exact `pid` and `window_id` and returns semantic elements, opaque handles and an `observation_id`.
@@ -13,6 +17,8 @@ A fresh observation invalidates prior observations on that device, including tho
 The adapter requests normal closure once through Windows `WM_CLOSE`, macOS AX close-button press, or an exposed Linux AT-SPI close action / X11 EWMH close request. It does not restore, raise, type into or terminate the target process. Minimized windows use the same path. Wayland requires an exposed semantic close action; unsupported routes are refused.
 
 `verified` with `closed: true` confirms that the exact window is gone; `already_closed` sends no close request. `close_pending` means the window still exists, possibly because the application needs confirmation. `postcondition_unknown` cannot establish presence or absence. No prompt is answered and no unsaved work is discarded automatically. After timeout, cancellation or a lost transport, inspect fresh windows before deciding on another request. `timing.execution_ms` includes preparation, dispatch and verification after entering the desktop queue; it does not measure the user's chat send time.
+
+`include_screenshot: true` requests an optional image. When the adapter explicitly refuses screenshots, the controller makes one fresh structured read without the image and reports `screenshot.status: "unavailable"`. Other errors remain errors. This read-only fallback never replays input. A returned `minimized` flag and `elements_complete` describe the native observation's availability.
 
 ## Atomic step: perform
 

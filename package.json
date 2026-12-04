@@ -1,6 +1,6 @@
 {
   "name": "stillhand-mcp",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Background desktop actions with atomic per-device steps and isolated request cancellation over MCP.",
   "license": "MIT",
   "type": "module",
@@ -37,7 +37,10 @@
     "SECURITY.md",
     "CONTRIBUTING.md",
     "CODE_OF_CONDUCT.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "browser/",
+    "tools/install-browser.mjs",
+    "tools/package-browser.mjs"
   ],
   "scripts": {
     "start": "node server.mjs",

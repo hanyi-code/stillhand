@@ -85,7 +85,7 @@ test('task-authorized native calls do not add application or per-action prompts'
  let prompts=0;const calls=[];
  const c=new NativeClient({onRequest:async()=>{prompts++;throw Error('unexpected prompt');}});
  c.connect=async()=>{};
- c.request=async(name,args)=>{calls.push({name,args});return name==='describe_window'?{pid:7,started:'start',path:'/fixture/app',name:'Fixture'}:{};};
+ c.request=async(name,args)=>{calls.push({name,args});return name==='describe_window'?{pid:7,started:'start',path:'/fixture/app',name:'Fixture'}:name==='get_window_state'?{pid:7,window_id:8,snapshot_id:'fixture',elements:[]}:{};};
  await c.call('get_window_state',{pid:7,window_id:8});
  await c.call('press_key',{pid:7,window_id:8,key:'F7',delivery_mode:'background',allow_foreground:true});
  await c.call('press_key',{pid:7,window_id:8,key:'F7',delivery_mode:'foreground'});
