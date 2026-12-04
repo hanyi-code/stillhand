@@ -28,7 +28,7 @@ Requires **Node.js 22+**, an interactive desktop session and a trusted MCP clien
 Windows and macOS helpers are compiled from the included source on first use and cached locally. Linux uses system accessibility bindings. Stillhand does not install system prerequisites automatically.
 
 ```sh
-git clone https://github.com/xiaokele1997/stillhand.git
+git clone https://github.com/hanyi-code/stillhand.git
 cd stillhand
 ```
 

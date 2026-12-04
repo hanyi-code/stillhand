@@ -28,7 +28,7 @@ Stillhand 让 MCP 客户端发现应用窗口、读取控件、点击、填写�
 Windows、macOS 首次使用时从项目源码构建辅助程序并在本机缓存；Linux 使用系统辅助功能绑定。Stillhand 不会自动安装系统运行条件。
 
 ```sh
-git clone https://github.com/xiaokele1997/stillhand.git
+git clone https://github.com/hanyi-code/stillhand.git
 cd stillhand
 ```
 

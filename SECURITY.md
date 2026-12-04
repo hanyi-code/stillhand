@@ -2,7 +2,7 @@
 
 ## Report a vulnerability
 
-Use [GitHub private vulnerability reporting](https://github.com/xiaokele1997/stillhand/security/advisories/new). Include the affected version, impact and a minimal reproduction using disposable data. Keep credentials, configuration backups and personal desktop content out of the report.
+Use [GitHub private vulnerability reporting](https://github.com/hanyi-code/stillhand/security/advisories/new). Include the affected version, impact and a minimal reproduction using disposable data. Keep credentials, configuration backups and personal desktop content out of the report.
 
 Do not disclose an unpatched vulnerability in a public issue or pull request. If the private channel is unavailable, do not post the details publicly; wait for it to become available. Reports are handled on a best-effort basis; no response deadline is guaranteed.
 
