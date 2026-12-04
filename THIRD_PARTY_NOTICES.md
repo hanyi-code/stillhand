@@ -2,7 +2,7 @@
 
 Stillhand's server, scheduling code and native adapter sources are distributed under the included [MIT license](LICENSE).
 
-The native adapters use operating-system libraries and developer tools:
+The browser companion uses browser-provided WebExtensions and Native Messaging interfaces. The native adapters use operating-system libraries and developer tools:
 
 | Platform | System components |
 | --- | --- |

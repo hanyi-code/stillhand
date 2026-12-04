@@ -15,6 +15,10 @@ Stillhand lets an MCP client discover application windows, inspect controls, cli
 
 Control availability depends on the application, desktop session and OS permissions. Support for an operating system does not imply compatibility with every application. See [platform compatibility](docs/COMPATIBILITY.md).
 
+## Browser pages
+
+The optional [Stillhand Companion](docs/BROWSER.md) supports Chrome, Edge and Firefox. Use `browser_tabs → browser_observe → browser_action` for background page clicks, text replacement and scrolling, including inactive tabs and minimized browser windows. Install the user-level native host once, then enable the matching browser extension. Browser store signing is a separate publishing step.
+
 ## Getting started
 
 Requires **Node.js 22+**, an interactive desktop session and a trusted MCP client supporting **stdio**.
@@ -53,6 +57,7 @@ The optional [Stillhand skill](skills/stillhand/SKILL.md) describes the agent wo
 
 | Tool | Purpose |
 | --- | --- |
+| `browser_tabs`, `browser_observe`, `browser_action` | Discover and operate browser pages through the companion |
 | `devices` | Check configured devices and native readiness |
 | `windows` | Discover live application windows |
 | `close_window` | Request and verify normal closure, including minimized windows, without activation |

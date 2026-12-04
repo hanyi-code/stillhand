@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Stillhand Companion",
+  "version": "0.3.0",
+  "description": "Background page inspection and actions for Stillhand.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtEFaUvdXfptUrd8+4zFn26elq6ORlz7W7Zw/aXsgQNDGFiCCRoePCbV7jWOvzUHKu9ao/welPIoye7ng3UKEOtl+jk4qOpWTWThM5Ige0qLcIS/GDSsHtuiT6OnXxXgnI1SI9r7Znw7Xfj2pMfNfSiNp8a/hq2zpUcmPi/THZuYHWlNTb7zRxxoxzjweKbGHECPjUwA6u0cL/hEiUpgX1tIyXAciWpBUbiaEsfIKyXIucs0wB8ury28ONxIon3sgFE7L+/jG8O4vzS6LEpsJO0+FeHWmgY49V4fldmqrEeWFiKkvgSUJVdP0Kgqn3fdOei+CafudpL5p06RR4An/2QIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "scripting",
+    "tabs",
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*",
+    "file:///*"
+  ],
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Stillhand",
+    "default_popup": "popup.html"
+  }
+}

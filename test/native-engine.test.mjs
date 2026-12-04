@@ -14,7 +14,7 @@ test('native argument validation happens before spawning or requesting app conse
 });
 test('native application consent is required, refused before any UI observation, and scoped to process identity',async()=>{
  const c=new NativeClient({approvalPolicy:'prompt'}),calls=[];let started='one';
- c.connect=async()=>{};c.request=async(name,args)=>{calls.push(name);if(name==='describe_window')return{pid:7,started,path:'fixture.exe',name:'fixture'};return{};};
+ c.connect=async()=>{};c.request=async(name,args)=>{calls.push(name);if(name==='describe_window')return{pid:7,started,path:'fixture.exe',name:'fixture'};return name==='get_window_state'?{pid:7,window_id:8,snapshot_id:'fixture',elements:[]}:{};};
  await assert.rejects(c.call('get_window_state',{pid:7,window_id:8}),e=>e.code==='APPROVAL_REQUIRED');
  assert.deepEqual(calls,['describe_window']);
  c.onRequest=async()=>({action:'accept',content:{allow:true}});

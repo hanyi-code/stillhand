@@ -15,6 +15,10 @@ Stillhand 让 MCP 客户端发现应用窗口、读取控件、点击、填写�
 
 控件兼容性取决于应用、桌面会话和系统权限。支持某个操作系统不等于兼容该系统上的所有应用，详见 [平台兼容性](docs/COMPATIBILITY.md)。
 
+## 浏览器页面
+
+可选的 [Stillhand Companion 扩展](docs/BROWSER.md) 支持 Chrome、Edge 和 Firefox。通过 `browser_tabs → browser_observe → browser_action` 执行页面后台点击、文字替换和滚动，包括非活动标签页和最小化浏览器窗口。只需安装一次用户级本机主机，并在浏览器启用对应扩展。源码包不等于浏览器商店签名发行版，Firefox 正式持久安装需要 Mozilla 签名。
+
 ## 开始使用
 
 需要 **Node.js 22+**、已登录的交互式桌面，以及支持 **MCP stdio** 的可信客户端。
@@ -53,6 +57,7 @@ cd stillhand
 
 | 工具 | 用途 |
 | --- | --- |
+| `browser_tabs`、`browser_observe`、`browser_action` | 通过配套扩展发现并操作浏览器页面 |
 | `devices` | 检查已配置设备及原生环境就绪状态 |
 | `windows` | 发现当前应用窗口 |
 | `close_window` | 静默请求关闭窗口（包括最小化窗口），并核验关闭结果 |
