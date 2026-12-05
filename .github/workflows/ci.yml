@@ -44,5 +44,7 @@ jobs:
       - run: npm run check
       - name: Chrome and Edge companion acceptance
         if: runner.os == 'Linux'
-        run: xvfb-run -a dbus-run-session -- sh -c 'unset NO_AT_BRIDGE; openbox --sm-disable & node test/chromium-browser-acceptance.mjs && STILLHAND_TEST_BROWSER=microsoft-edge node test/chromium-browser-acceptance.mjs'
+        run: |
+          node test/chromium-browser-acceptance.mjs
+          STILLHAND_TEST_BROWSER=microsoft-edge node test/chromium-browser-acceptance.mjs
       - run: npm pack --dry-run
