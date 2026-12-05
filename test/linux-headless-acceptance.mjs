@@ -8,6 +8,7 @@ import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {McpClient} from '../lib/mcp-client.mjs';
+import {codeMirrorAssets,editorPage,verifyEditorInput} from './helpers/codemirror-fixture.mjs';
 import {managedState,processIdentity} from '../lib/managed-browser.mjs';
 
 if(process.platform!=='linux'||process.env.CI!=='true'||process.env.DISPLAY||process.env.WAYLAND_DISPLAY)throw Error('This acceptance requires an isolated, display-free Linux CI account.');
@@ -16,8 +17,8 @@ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'stillhand-headless-'));
 const bridge=path.join(dir,'bridge'),brand=process.env.STILLHAND_TEST_BRAND??'chrome',start=performance.now();
 const env={...process.env,STILLHAND_BROWSER_HOME:bridge,XDG_CONFIG_HOME:path.join(dir,'config')};delete env.DISPLAY;delete env.WAYLAND_DISPLAY;
 const createClient=()=>new McpClient({command:process.execPath,args:[path.join(root,'server.mjs')],cwd:root,env,timeoutMs:60000});
-const clients=[createClient(),createClient()],actions=[],recovery=[],telemetry={clickEvents:0,pages:[],pageCookies:[]};
-let server,preparationMs,executionMs,failure,marker;
+const clients=[createClient(),createClient()],actions=[],recovery=[],telemetry={clickEvents:0,pages:[],pageCookies:[],editor:[],saved:[]};
+let server,preparationMs,executionMs,failure,marker,editorInput;
 const cookie=randomUUID();
 async function wait(check,label,timeoutMs=40000){const deadline=performance.now()+timeoutMs;while(performance.now()<deadline){const result=await check();if(result)return result;await new Promise(r=>setTimeout(r,40));}throw Error('Timed out: '+label);}
 async function ownedSignal(state,kind,signal) {
@@ -37,7 +38,11 @@ async function openFixture(client,url,profileId) {
   return{exact,observation};
 }
 try {
+  const assets=await codeMirrorAssets(dir);
   server=http.createServer((request,response)=>{
+    if(request.url==='/codemirror.js'||request.url==='/codemirror.css'){response.setHeader('content-type',request.url.endsWith('.js')?'application/javascript':'text/css');response.end(request.url.endsWith('.js')?assets.js:assets.css);return;}
+    if(request.url==='/editor-state'||request.url==='/editor-save'){let body='';request.on('data',chunk=>body+=chunk);request.on('end',()=>{if(request.url==='/editor-state')telemetry.editor.push(JSON.parse(body));else telemetry.saved.push(new URLSearchParams(body).get('body'));response.end('ok');});return;}
+    if(request.url.startsWith('/editor')){response.setHeader('content-type','text/html; charset=utf-8');response.end(editorPage(request.url.includes('readonly=1')));return;}
     if(request.url.startsWith('/state?')){const info=JSON.parse(decodeURIComponent(request.url.slice(7)));if(info.kind==='click')telemetry.clickEvents++;telemetry.pages.push({...info,cookie:request.headers.cookie??''});response.end('ok');return;}
     telemetry.pageCookies.push(request.headers.cookie??'');response.setHeader('content-type','text/html; charset=utf-8');response.setHeader('Set-Cookie','stillhand_fixture='+cookie+'; Max-Age=3600; HttpOnly; SameSite=Lax');
     response.end('<!doctype html><title>Stillhand headless fixture</title><button aria-label="Open settings" onclick="clicks++;document.getElementById(\'status\').textContent=\'Opened \'+clicks;report(\'click\')">Open</button><p role="status" id="status">Ready</p><input aria-label="Input" oninput="window.valueEntered=this.value;report(\'fill\')"><div role="region" aria-label="Rows" style="height:240px;width:400px;overflow:auto" onscroll="y=this.scrollTop;report(\'scroll\')">'+Array.from({length:80},(_,i)=>'<p>Row '+i+'</p>').join('')+'</div><script>let clicks=0,y=0;const saved=localStorage.getItem("fixture")||crypto.randomUUID();localStorage.setItem("fixture",saved);function report(kind){fetch("/state?"+encodeURIComponent(JSON.stringify({kind,clicks,value:window.valueEntered||"",y,marker:saved}))) }report("ready")</script>');
@@ -76,6 +81,7 @@ try {
     await assert.rejects(clients[0].call('browser_action',oldAction));assert.equal(telemetry.clickEvents,before,'Restart must never replay prior input');
     recovery.push({scenario,ms:Math.round(performance.now()-t),profilePreserved:true,cookiePreserved:true,localStoragePreserved:true,noInputReplay:true});
   }
+  editorInput=await verifyEditorInput({client:clients[0],profileId,url:url.slice(0,-1),telemetry,wait});
   const idleBefore=await managedState(bridge),idleStart=performance.now();
   for(const client of clients)await client.close();
   await wait(async()=>await processIdentity(idleBefore.pid)!==idleBefore.identity,'idle manager shutdown',75000);
@@ -96,4 +102,4 @@ try {
   assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('stillhand-headless-'));await fs.rm(dir,{recursive:true,force:true});
 }catch(error){failure??=error;}
 if(failure)throw failure;
-console.log(JSON.stringify({status:'passed',browser:brand,displayRequired:false,manualExtensionLoad:false,sharedManager:true,preparationMs,actions,executionMs,recovery,cleanupMs:Math.round(performance.now()-cleanupStart),totalMs:Math.round(performance.now()-start)}));
+console.log(JSON.stringify({status:'passed',browser:brand,displayRequired:false,manualExtensionLoad:false,sharedManager:true,preparationMs,actions,executionMs,recovery,editorInput,cleanupMs:Math.round(performance.now()-cleanupStart),totalMs:Math.round(performance.now()-start)}));
