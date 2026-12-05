@@ -12,6 +12,7 @@ if os.environ.get('CI') != 'true' or not os.environ.get('DISPLAY'):
     raise RuntimeError('This fixture requires an isolated CI display')
 
 names = []
+windows = []
 for attempt in range(100):
     pending = deque([Atspi.get_desktop(0)])
     seen = 0
@@ -20,7 +21,9 @@ for attempt in range(100):
         seen += 1
         try:
             name = item.get_name()
-            if item.get_role_name() in ('dialog', 'file chooser') and 'extension directory' in name.lower():
+            if len(windows) < 40 and name:
+                windows.append((item.get_role_name(), name))
+            if 'extension directory' in name.lower():
                 children = deque([item])
                 while children:
                     control = children.popleft()
@@ -37,4 +40,4 @@ for attempt in range(100):
         except Exception:
             continue
     time.sleep(0.05)
-raise RuntimeError('Extension folder picker accept action unavailable: ' + repr(sorted(set(names))))
+raise RuntimeError('Extension folder picker accept action unavailable: ' + repr(sorted(set(names))) + '; observed controls: ' + repr(windows))
