@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';import path from 'node:path';import os from 'node:os';import {fileURLToPath} from 'node:url';import {execFile} from 'node:child_process';import {promisify} from 'node:util';
-import {browserHome,extensionId,firefoxExtensionId} from '../lib/browser-common.mjs';import {prepareBrowserPackages} from '../lib/browser-packages.mjs';
+import {browserHome,extensionId} from '../lib/browser-common.mjs';import {prepareBrowserPackages} from '../lib/browser-packages.mjs';
 const run=promisify(execFile),source=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export function browserRegistrations(platform,root,home=os.homedir(),configRoot=process.env.XDG_CONFIG_HOME??path.join(home,'.config')){
- if(platform==='win32')return[['chrome','Google\\Chrome'],['edge','Microsoft\\Edge'],['firefox','Mozilla']].map(([browser,key])=>({browser,manifestPath:path.join(root,browser+'.native.json'),registry:'HKCU\\Software\\'+key+'\\NativeMessagingHosts\\org.stillhand.browser'}));
- if(platform==='darwin')return[['chrome','Google/Chrome'],['edge','Microsoft Edge'],['firefox','Mozilla']].map(([browser,name])=>({browser,manifestPath:path.join(home,'Library/Application Support',name,'NativeMessagingHosts/org.stillhand.browser.json')}));
- if(platform==='linux')return[['chrome',path.join(configRoot,'google-chrome/NativeMessagingHosts')],['edge',path.join(configRoot,'microsoft-edge/NativeMessagingHosts')],['firefox',path.join(home,'.mozilla/native-messaging-hosts')]].map(([browser,directory])=>({browser,manifestPath:path.join(directory,'org.stillhand.browser.json')}));
+ if(platform==='win32')return[['chrome','Google\\Chrome'],['edge','Microsoft\\Edge']].map(([browser,key])=>({browser,manifestPath:path.join(root,browser+'.native.json'),registry:'HKCU\\Software\\'+key+'\\NativeMessagingHosts\\org.stillhand.browser'}));
+ if(platform==='darwin')return[['chrome','Google/Chrome'],['edge','Microsoft Edge']].map(([browser,name])=>({browser,manifestPath:path.join(home,'Library/Application Support',name,'NativeMessagingHosts/org.stillhand.browser.json')}));
+ if(platform==='linux')return[['chrome',path.join(configRoot,'google-chrome/NativeMessagingHosts')],['edge',path.join(configRoot,'microsoft-edge/NativeMessagingHosts')]].map(([browser,directory])=>({browser,manifestPath:path.join(directory,'org.stillhand.browser.json')}));
  throw Error('Only Windows, macOS and Linux are supported.');
 }
 export async function installBrowser(){
@@ -21,10 +21,10 @@ export async function installBrowser(){
  }
  const registrations=browserRegistrations(process.platform,root),backup=path.join(root,'backups',new Date().toISOString().replaceAll(':','-'));await fs.mkdir(backup,{recursive:true,mode:0o700});
  for(const entry of registrations){
-  const manifest={name:'org.stillhand.browser',description:'Stillhand local browser bridge',path:launcher,type:'stdio',...(entry.browser==='firefox'?{allowed_extensions:[firefoxExtensionId]}:{allowed_origins:['chrome-extension://'+id+'/']})};
+  const manifest={name:'org.stillhand.browser',description:'Stillhand local browser bridge',path:launcher,type:'stdio',allowed_origins:['chrome-extension://'+id+'/']};
   await fs.mkdir(path.dirname(entry.manifestPath),{recursive:true,mode:0o700});try{await fs.copyFile(entry.manifestPath,path.join(backup,entry.browser+'.json'));}catch(e){if(e.code!=='ENOENT')throw e;}
   await fs.writeFile(entry.manifestPath,JSON.stringify(manifest,null,2)+'\n',{mode:0o600});if(entry.registry)await run('reg.exe',['add',entry.registry,'/ve','/t','REG_SZ','/d',entry.manifestPath,'/f'],{windowsHide:true});
  }
- return{version,extensionIds:{chromium:id,firefox:firefoxExtensionId},extensionDirectories,registrations,launcher,requiresExtensionEnable:true};
+ return{version,extensionIds:{chromium:id},extensionDirectories,registrations,launcher,requiresExtensionEnable:true};
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){if(!process.argv.includes('--install'))console.log(JSON.stringify({directory:browserHome(),browsers:['chrome','edge','firefox'],command:'node tools/install-browser.mjs --install'}));else installBrowser().then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){if(!process.argv.includes('--install'))console.log(JSON.stringify({directory:browserHome(),browsers:['chrome','edge'],command:'node tools/install-browser.mjs --install'}));else installBrowser().then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});}

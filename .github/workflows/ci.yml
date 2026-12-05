@@ -42,7 +42,16 @@ jobs:
           GDK_BACKEND: x11
         run: xvfb-run -a dbus-run-session -- sh -c 'unset NO_AT_BRIDGE; openbox --sm-disable & for attempt in $(seq 1 100); do if xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"; then exec node test/linux-gui-acceptance.mjs; fi; sleep 0.05; done; exit 1'
       - run: npm run check
-      - name: Firefox companion acceptance
+      - name: Prepare Edge sandbox
         if: runner.os == 'Linux'
-        run: node test/firefox-browser-acceptance.mjs
+        run: |
+          test -f /opt/microsoft/msedge/msedge-sandbox
+          test ! -L /opt/microsoft/msedge/msedge-sandbox
+          sudo chown root:root /opt/microsoft/msedge/msedge-sandbox
+          sudo chmod 4755 /opt/microsoft/msedge/msedge-sandbox
+      - name: Chrome and Edge companion acceptance
+        if: runner.os == 'Linux'
+        run: |
+          node test/chromium-browser-acceptance.mjs
+          STILLHAND_TEST_BROWSER=microsoft-edge node test/chromium-browser-acceptance.mjs
       - run: npm pack --dry-run

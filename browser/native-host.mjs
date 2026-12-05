@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';import {watch} from 'node:fs';import path from 'node:path';import net from 'node:net';import {randomUUID} from 'node:crypto';
-import {extensionId,firefoxExtensionId,sessionDirectory,endpointFor,jsonLines} from '../lib/browser-common.mjs';
-const chromium=await extensionId(),argv=process.argv.slice(2),expected=argv.includes('chrome-extension://'+chromium+'/')?chromium:argv.includes(firefoxExtensionId)?firefoxExtensionId:undefined;if(!expected)process.exit(1);
+import {extensionId,sessionDirectory,endpointFor,jsonLines} from '../lib/browser-common.mjs';
+const expected=await extensionId();if(!process.argv.slice(2).includes('chrome-extension://'+expected+'/'))process.exit(1);
 const peers=new Map(),pending=new Map();let buffer=Buffer.alloc(0),profile,scanning=false,rescan=false,ending=false;
 function send(message){const data=Buffer.from(JSON.stringify(message));if(data.length>1024*1024)throw Error('Native message too large');const header=Buffer.alloc(4);header.writeUInt32LE(data.length);process.stdout.write(Buffer.concat([header,data]));}
 async function scan(){if(scanning){rescan=true;return;}if(!profile||ending)return;scanning=true;try{

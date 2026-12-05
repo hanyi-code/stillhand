@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3
+
+- Limit browser companion support, packaging and host registration to Chrome and Edge.
+- Use one Chromium extension package for both browsers.
+
 ## 0.3.2
 
 - Keep browser discovery available when another browser profile disconnects, without replaying requests or suppressing cancellation.
