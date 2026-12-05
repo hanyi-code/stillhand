@@ -2,6 +2,8 @@
 
 ## 0.4.0
 
+- Verify CodeMirror 5 fills against the editor document and synchronize backing form fields; refuse unsupported rich editor mutations.
+
 - Add managed Linux headless Chrome and Edge startup, automatic companion loading and dedicated persistent profiles.
 - Recover browser and manager exits without replaying page input; share one manager across MCP sessions.
 - Add `browser_open` for opening an HTTP or HTTPS tab in an exact existing window; desktop tabs remain inactive.
