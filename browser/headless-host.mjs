@@ -23,6 +23,7 @@ async function activeSessions() {
 async function stopBrowser() {
   if(!child)return;
   const owned=child; const exited=()=>owned.exitCode!==null||owned.signalCode!==null;
+  if(!owned.pid){pipe?.close();child=undefined;pipe=undefined;return;}
   if(!exited())await pipe?.call('Browser.close').catch(()=>{});
   pipe?.close();
   for(let n=0;n<50&&!exited();n++)await delay(40);
@@ -52,10 +53,12 @@ try {
       child.on('error',error=>{startupError=error;pipe?.close();});
       child.stderr.on('data',chunk=>{stderr=(stderr+chunk).slice(-4096);});
       pipe=new BrowserPipe(child.stdio[3],child.stdio[4]);
+      await state('starting',{browser_pid:child.pid,browser_identity:await processIdentity(child.pid),profile:config.profile});
       await pipe.call('Browser.getVersion');
       const installed=await pipe.call('Extensions.loadUnpacked',{path:path.join(config.application,'extensions/chromium')});
       if(installed.id!==await extensionId())throw Error('Extension identity mismatch');
       const browserIdentity=await processIdentity(child.pid);
+      if(typeof browserIdentity!=='string')throw Error('Browser exited during setup');
       await state('ready',{browser_pid:child.pid,browser_identity:browserIdentity,profile:config.profile,browser:config.browser});
       const readyAt=Date.now();
       while(!ending&&!pipe.closed&&child.exitCode===null&&child.signalCode===null) {
@@ -69,6 +72,8 @@ try {
       const code=startupError?.code==='ENOENT'?'HEADLESS_EXECUTABLE_MISSING':/sandbox/i.test(stderr)?'HEADLESS_SANDBOX_UNAVAILABLE':'HEADLESS_START_FAILED';
       await state('failed',{code,message:code==='HEADLESS_SANDBOX_UNAVAILABLE'?'The browser sandbox is unavailable. Use an unprivileged user and repair the browser sandbox installation.':'Managed browser setup failed. Check the installed browser version, executable and shared libraries.'});
     }finally{await stopBrowser();}
+    if(await activeSessions())lastSession=Date.now();
+    else if(Date.now()-lastSession>60000)ending=true;
     if(ending)break;
     failures++;await delay(Math.min(10000,500*2**Math.min(failures-1,5)));
   }

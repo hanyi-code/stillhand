@@ -76,6 +76,16 @@ try {
     await assert.rejects(clients[0].call('browser_action',oldAction));assert.equal(telemetry.clickEvents,before,'Restart must never replay prior input');
     recovery.push({scenario,ms:Math.round(performance.now()-t),profilePreserved:true,cookiePreserved:true,localStoragePreserved:true,noInputReplay:true});
   }
+  const idleBefore=await managedState(bridge),idleStart=performance.now();
+  for(const client of clients)await client.close();
+  await wait(async()=>await processIdentity(idleBefore.pid)!==idleBefore.identity,'idle manager shutdown',75000);
+  assert.equal(await processIdentity(idleBefore.browser_pid),undefined,'Idle cleanup must close the owned browser');
+  const resumed=createClient();clients.push(resumed);await resumed.connect();
+  const available=await profiles(resumed);assert.equal(available[0].profile_id,profileId);
+  const pageStart=telemetry.pages.length;await openFixture(resumed,url,profileId);
+  const restored=await wait(()=>telemetry.pages.slice(pageStart).find(p=>p.kind==='ready'),'idle recovery page');
+  assert.equal(restored.marker,marker);assert.ok(telemetry.pageCookies.at(-1).includes('stillhand_fixture='+cookie));
+  recovery.push({scenario:'idle_shutdown_and_restart',ms:Math.round(performance.now()-idleStart),profilePreserved:true,cookiePreserved:true,localStoragePreserved:true});
 }catch(error){failure=error;}
 const cleanupStart=performance.now();
 try {

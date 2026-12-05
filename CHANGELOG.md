@@ -4,7 +4,7 @@
 
 - Add managed Linux headless Chrome and Edge startup, automatic companion loading and dedicated persistent profiles.
 - Recover browser and manager exits without replaying page input; share one manager across MCP sessions.
-- Add `browser_open` for opening an inactive HTTP or HTTPS tab in an exact browser profile.
+- Add `browser_open` for opening an HTTP or HTTPS tab in an exact existing window; desktop tabs remain inactive.
 
 ## 0.3.3
 
