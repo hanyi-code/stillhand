@@ -5,9 +5,16 @@ async function connect(){if(port)return;if(connecting)return connecting;connecti
 async function connectPort(){const stored=await api.storage.local.get('profileId');profileId=stored.profileId??crypto.randomUUID();if(!stored.profileId)await api.storage.local.set({profileId});const current=api.runtime.connectNative('org.stillhand.browser');port=current;current.onDisconnect.addListener(()=>{if(port===current)port=undefined;lastError=api.runtime.lastError?.message??'Native connection closed';api.alarms.create('reconnect',{delayInMinutes:1});});current.onMessage.addListener(message=>{const task=queue.then(()=>dispatch(message));queue=task.catch(()=>{});task.then(result=>current.postMessage({id:message.id,result}),error=>{try{current.postMessage({id:message.id,error:{code:error.code??'BROWSER_REQUEST_FAILED',message:error.code?error.message:'Browser request failed; inspect fresh state before retrying.'}});}catch{}});});current.postMessage({hello:true,profile_id:profileId});lastError=undefined;}
 function fail(code,message){throw Object.assign(Error(message),{code});}
 async function dispatch(message){
- if(!message||typeof message.id!=='string'||!['tabs','observe','action'].includes(message.method))fail('BROWSER_PROTOCOL_ERROR','Unsupported browser request.');
+ if(!message||typeof message.id!=='string'||!['tabs','observe','action','open'].includes(message.method))fail('BROWSER_PROTOCOL_ERROR','Unsupported browser request.');
  if(message.method==='tabs'){const tabs=await api.tabs.query({}),browser=navigator.userAgent.includes('Edg/')?'Microsoft Edge':'Google Chrome';return{browser,tabs:tabs.filter(t=>/^https?:|^file:/.test(t.url??'')).map(t=>({tab_id:t.id,window_id:t.windowId,title:t.title,url:t.url,active:t.active})),version:api.runtime.getManifest().version};}
- const args=message.args??{};if(!Number.isSafeInteger(args.tab_id)||args.tab_id<1)fail('BROWSER_TARGET_REQUIRED','An exact browser tab is required.');const tab=await api.tabs.get(args.tab_id);if(!/^https?:|^file:/.test(tab.url??''))fail('BROWSER_PAGE_UNSUPPORTED','Only permitted HTTP, HTTPS and file documents are supported.');
+ const args=message.args??{};
+ if(message.method==='open'){
+  let url;try{url=new URL(args.url);}catch{fail('BROWSER_URL_UNSUPPORTED','An absolute HTTP or HTTPS URL is required.');}
+  if(!['http:','https:'].includes(url.protocol)||url.username||url.password)fail('BROWSER_URL_UNSUPPORTED','An HTTP or HTTPS URL without embedded credentials is required.');
+  const tab=await api.tabs.create({url:url.href,active:false});
+  return{status:'executed_unverified',profile_id:profileId,tab_id:tab.id,window_id:tab.windowId,url:url.href};
+ }
+ if(!Number.isSafeInteger(args.tab_id)||args.tab_id<1)fail('BROWSER_TARGET_REQUIRED','An exact browser tab is required.');const tab=await api.tabs.get(args.tab_id);if(!/^https?:|^file:/.test(tab.url??''))fail('BROWSER_PAGE_UNSUPPORTED','Only permitted HTTP, HTTPS and file documents are supported.');
  if(message.method==='action'&&(typeof args.document_id!=='string'||typeof args.observation_id!=='string'))fail('STALE_OBSERVATION','A fresh document and observation identity are required.');
  const target={tabId:args.tab_id,frameIds:[args.frame_id??0]};
  await api.scripting.executeScript({target,files:['content.js']});

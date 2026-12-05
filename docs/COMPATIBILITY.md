@@ -12,6 +12,8 @@ Stillhand includes native adapters for Windows, macOS and Linux. Input routes de
 
 Chrome and Edge page actions use the [companion extension](BROWSER.md), with shared DOM code and browser-specific packaging. Native browser observation is separate from page input. Browser pages do not require OS accessibility permission; internal browser pages, native dialogs and trusted hardware-event requirements are outside this adapter.
 
+Linux servers without a graphical session can use the managed headless browser setup in the [browser guide](BROWSER.md#linux-servers-without-a-display). This mode manages Chrome or Edge and its dedicated persistent profile; native desktop applications still require a graphical accessibility session.
+
 ## Window and focus behavior
 
 Default operations do not deliberately activate, show or restore a target window to make it accessible. Minimized, hidden or unavailable controls may be refused. Keyboard `auto` and `background_only` never escalate to foreground. Explicit foreground keyboard input is available only when the authorized task permits focus. Optional `prompt` policy additionally asks for that operation.

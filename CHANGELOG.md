@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Add managed Linux headless Chrome and Edge startup, automatic companion loading and dedicated persistent profiles.
+- Recover browser and manager exits without replaying page input; share one manager across MCP sessions.
+- Add `browser_open` for opening an inactive HTTP or HTTPS tab in an exact browser profile.
+
 ## 0.3.3
 
 - Limit browser companion support, packaging and host registration to Chrome and Edge.

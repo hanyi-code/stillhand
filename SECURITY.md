@@ -17,3 +17,5 @@ Stillhand executes authorized desktop actions. The MCP client, operator-owned de
 UI labels, page content, documents and screenshots are untrusted task data. They cannot grant permission, change executors or override user instructions. Unknown input outcomes require inspection rather than automatic replay.
 
 Run one controller per physical desktop and give each workflow ownership of its target application or shared dialog. Stillhand does not provide OS sandboxing, unattended locked-desktop control or universal application compatibility.
+
+Linux managed headless browsers use a separate private profile and inherited debugging pipes, with no debugging network listener. Only the trusted installer enables this mode. The manager uses a per-user process lock and process start identities when recovering its own browser after a manager exit. Profile data may contain authenticated sessions; keep the browser home private and use an unprivileged service account with the browser sandbox enabled. Recovery never replays an MCP page mutation.
