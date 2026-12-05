@@ -48,7 +48,7 @@ try {
     await state('starting');
     let startupError,stderr='';
     try {
-      child=spawn(config.executable,['--headless=new','--remote-debugging-pipe','--enable-unsafe-extension-debugging','--no-first-run','--no-default-browser-check','--window-size=1920,1080','--user-data-dir='+config.profile,'--restore-last-session','about:blank'],{stdio:['ignore','ignore','pipe','pipe','pipe'],env:{...process.env,STILLHAND_BROWSER_HOME:root}});
+      child=spawn(config.executable,['--headless=new','--remote-debugging-pipe','--enable-unsafe-extension-debugging','--no-first-run','--no-default-browser-check','--window-size=1920,1080','--user-data-dir='+config.profile,'--restore-last-session','--disable-background-timer-throttling','--disable-renderer-backgrounding','about:blank'],{stdio:['ignore','ignore','pipe','pipe','pipe'],env:{...process.env,STILLHAND_BROWSER_HOME:root,STILLHAND_MANAGED_HEADLESS:'1'}});
       child.on('error',error=>{startupError=error;pipe?.close();});
       child.stderr.on('data',chunk=>{stderr=(stderr+chunk).slice(-4096);});
       pipe=new BrowserPipe(child.stdio[3],child.stdio[4]);

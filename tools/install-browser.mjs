@@ -53,6 +53,7 @@ export async function installBrowser(options={}){
   await fs.writeFile(entry.manifestPath,JSON.stringify(manifest,null,2)+'\n',{mode:0o600});if(entry.registry)await run('reg.exe',['add',entry.registry,'/ve','/t','REG_SZ','/d',entry.manifestPath,'/f'],{windowsHide:true});
  }
  let headless;
+ if(options.headless)await fs.chmod(root,0o700);
  if(options.headless!==undefined){
   const configPath=path.join(root,'headless.json');try{await fs.copyFile(configPath,path.join(backup,'headless.json'));}catch(error){if(error.code!=='ENOENT')throw error;}
   headless=options.headless?{protocol:1,enabled:true,browser:options.browser??'chrome',executable,application:destination,profile:path.join(root,'profiles','headless-'+(options.browser??'chrome'))}:{protocol:1,enabled:false};

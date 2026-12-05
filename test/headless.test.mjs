@@ -54,11 +54,17 @@ test('browser_open only admits an exact profile and plain HTTP or HTTPS navigati
 test('the companion opens a new inactive tab and rejects executable URLs before creating a tab',async()=>{
   const created=[],sent=[],nativeListeners=[],listener={addListener(){}};
   const port={onDisconnect:listener,onMessage:{addListener(fn){nativeListeners.push(fn);}},postMessage(message){sent.push(message);}};
-  const chrome={storage:{local:{get:async()=>({profileId:'fixture'}),set:async()=>{}}},runtime:{connectNative:()=>port,onInstalled:listener,onStartup:listener,onMessage:listener},alarms:{onAlarm:listener,create(){}},tabs:{create:async args=>{created.push(args);return{id:17,windowId:4};}}};
+  let windows=[{id:4}];
+  const chrome={storage:{local:{get:async()=>({profileId:'fixture'}),set:async()=>{}}},runtime:{connectNative:()=>port,onInstalled:listener,onStartup:listener,onMessage:listener},alarms:{onAlarm:listener,create(){}},windows:{getAll:async()=>windows},tabs:{create:async args=>{created.push(args);return{id:17,windowId:4};}}};
   vm.runInNewContext(await fs.readFile(new URL('../browser/extension/worker.js',import.meta.url),'utf8'),{chrome,URL,crypto:{randomUUID:()=> 'fixture'}});
   await new Promise(resolve=>setImmediate(resolve));
   nativeListeners[0]({id:'first',method:'open',args:{url:'https://example.com/'}});await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(JSON.parse(JSON.stringify(created)),[{url:'https://example.com/',active:false}]);assert.equal(sent.find(message=>message.id==='first').result.tab_id,17);
+  assert.deepEqual(JSON.parse(JSON.stringify(created)),[{url:'https://example.com/',active:false,windowId:4}]);assert.equal(sent.find(message=>message.id==='first').result.tab_id,17);
   nativeListeners[0]({id:'bad',method:'open',args:{url:'javascript:alert(1)'}});await new Promise(resolve=>setImmediate(resolve));
   assert.equal(sent.find(message=>message.id==='bad').error.code,'BROWSER_URL_UNSUPPORTED');assert.equal(created.length,1);
+  windows=[];nativeListeners[0]({id:'closed',method:'open',args:{url:'https://example.com/'}});await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sent.find(message=>message.id==='closed').error.code,'BROWSER_WINDOW_REQUIRED');assert.equal(created.length,1);
+  windows=[{id:4}];nativeListeners[0]({welcome:true,managed_headless:true});
+  nativeListeners[0]({id:'headless',method:'open',args:{url:'https://example.com/'}});await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(created[1].active,true,'Only a trusted native-host headless greeting enables internal tab selection');
 });

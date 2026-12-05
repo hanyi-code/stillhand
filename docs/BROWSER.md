@@ -39,7 +39,7 @@ The manager keeps a dedicated profile under `~/.stillhand/browser/profiles/headl
 
 One per-user manager is shared by MCP sessions through a process lock. It loads the extension automatically on every browser startup and restarts a crashed browser with bounded backoff. After the last MCP session exits, it closes the browser after an idle period of approximately 60 seconds. The next browser request starts it again using the saved profile. Recovery does not resume tasks or replay page actions: inspect a fresh tab and observation before further input.
 
-Browser startup uses inherited debugging pipes, with no debugging TCP port. Page actions continue through the authenticated Native Messaging companion. To stop automatic headless management while retaining profile data, run:
+Browser startup uses inherited debugging pipes, with no debugging TCP port. The manager selects target tabs inside its dedicated headless browser so rendering, scroll events and page callbacks run normally; this does not select or activate tabs in your desktop browser. Page actions continue through the authenticated Native Messaging companion. To stop automatic headless management while retaining profile data, run:
 
 ```sh
 node tools/install-browser.mjs --install --desktop
@@ -50,11 +50,11 @@ Native Linux desktop tools still require an interactive accessibility session; h
 ## Use
 
 1. Call `browser_tabs` and choose the exact `profile_id` and `tab_id` from the discovered browser tabs.
-2. If the task needs a new page, call `browser_open` with the chosen `profile_id` and an HTTP or HTTPS `url`. It opens an inactive tab and returns its `tab_id`; opening alone is unverified.
+2. If the task needs a new page, call `browser_open` with the chosen `profile_id` and an HTTP or HTTPS `url`. Desktop tabs open inactive. If multiple normal windows exist, select an exact `window_id` from discovery; no new window is created. Managed headless mode selects its own target tab for rendering. Opening returns `tab_id` and is unverified.
 3. Call `browser_observe` for that tab. Optional `frame_id` selects a specific frame, defaulting to the main frame.
 4. Call `browser_action` with the observation's `document_id`, `observation_id` and an `element_id`. Operations are `click`, `fill` and `scroll`. Reuse the fresh observation returned by an action for the next step.
 
-No browser activation, tab-selection, pointer or keyboard-focus APIs are used for page actions. Inactive tabs and minimized browser windows retain their state. Filling standard text fields uses native DOM value setters and input/change events; it does not type into the system keyboard or clipboard. Scroll units are 40 CSS pixels for `line`, or the selected element's viewport size for `page`, multiplied by `amount` (1–10).
+Desktop page actions do not activate browser windows, select tabs or use the system pointer or keyboard focus. A configured managed headless browser selects target tabs inside its dedicated profile to allow normal rendering. Inactive tabs and minimized browser windows retain their state. Filling standard text fields uses native DOM value setters and input/change events; it does not type into the system keyboard or clipboard. Scroll units are 40 CSS pixels for `line`, or the selected element's viewport size for `page`, multiplied by `amount` (1–10).
 
 Observations are scoped to one frame and expire after 60 seconds. A new observation in that frame invalidates the previous one. An action consumes its handle, checks document identity and revalidates the selected node. Navigation, changed elements, expiry or another workflow's observation require fresh discovery. Workflows sharing a document need one owner.
 
