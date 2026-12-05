@@ -1,6 +1,6 @@
 # Browser companion
 
-Stillhand Companion adds background page actions for Chrome, Edge and Firefox. The MCP server, extension, native messaging host and local IPC protocol are part of this repository. Browser tools work independently of OS accessibility permissions.
+Stillhand Companion adds background page actions for Chrome and Edge. The MCP server, extension, native messaging host and local IPC protocol are part of this repository. Browser tools work independently of OS accessibility permissions.
 
 ## Install
 
@@ -14,7 +14,6 @@ The installer registers the native messaging host for the current user on Window
 
 - **Chrome:** open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the printed `chromium` directory.
 - **Edge:** open `edge://extensions`, enable Developer mode, choose **Load unpacked**, and select the same `chromium` directory.
-- **Firefox:** the generated `firefox` directory has a Firefox-specific manifest. For development, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select its `manifest.json`. Temporary add-ons are removed on browser restart. Persistent installation in regular Firefox requires a Mozilla-signed package; an unsigned source archive is not a signed release.
 
 The extension popup reports the native host connection. Connect once after installation if necessary. The extension follows your browser's site permissions; file URLs additionally require browser-granted file access. Browser store publication and signing are separate from publishing source code on GitHub.
 
@@ -44,4 +43,4 @@ DOM events are synthetic, so sites that require trusted hardware events, native 
 node tools/package-browser.mjs
 ```
 
-This generates separate Chromium and Firefox source directories under the ignored build output directory. Both use the same page action engine; background manifests and native host allowlists differ. Native messaging installation paths are covered by cross-platform checks. Real application validation and CI browser fixtures are distinct from universal site compatibility.
+This generates one Chromium source directory shared by Chrome and Edge under the ignored build output directory. Native messaging installation paths are covered by cross-platform checks. Real application validation and CI browser fixtures are distinct from universal site compatibility.

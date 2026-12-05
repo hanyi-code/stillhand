@@ -1,4 +1,4 @@
-const api=globalThis.browser??globalThis.chrome;
+const api=globalThis.chrome;
 let port,profileId,queue=Promise.resolve(),lastError,connecting;
 globalThis.stillhandStatus=()=>({connected:!!port,profile_id:profileId,error:lastError});
 async function connect(){if(port)return;if(connecting)return connecting;connecting=connectPort();try{return await connecting;}finally{connecting=undefined;}}
@@ -6,7 +6,7 @@ async function connectPort(){const stored=await api.storage.local.get('profileId
 function fail(code,message){throw Object.assign(Error(message),{code});}
 async function dispatch(message){
  if(!message||typeof message.id!=='string'||!['tabs','observe','action'].includes(message.method))fail('BROWSER_PROTOCOL_ERROR','Unsupported browser request.');
- if(message.method==='tabs'){const tabs=await api.tabs.query({}),browser=api.runtime.getBrowserInfo?(await api.runtime.getBrowserInfo()).name:navigator.userAgent.includes('Edg/')?'Microsoft Edge':'Google Chrome';return{browser,tabs:tabs.filter(t=>/^https?:|^file:/.test(t.url??'')).map(t=>({tab_id:t.id,window_id:t.windowId,title:t.title,url:t.url,active:t.active})),version:api.runtime.getManifest().version};}
+ if(message.method==='tabs'){const tabs=await api.tabs.query({}),browser=navigator.userAgent.includes('Edg/')?'Microsoft Edge':'Google Chrome';return{browser,tabs:tabs.filter(t=>/^https?:|^file:/.test(t.url??'')).map(t=>({tab_id:t.id,window_id:t.windowId,title:t.title,url:t.url,active:t.active})),version:api.runtime.getManifest().version};}
  const args=message.args??{};if(!Number.isSafeInteger(args.tab_id)||args.tab_id<1)fail('BROWSER_TARGET_REQUIRED','An exact browser tab is required.');const tab=await api.tabs.get(args.tab_id);if(!/^https?:|^file:/.test(tab.url??''))fail('BROWSER_PAGE_UNSUPPORTED','Only permitted HTTP, HTTPS and file documents are supported.');
  if(message.method==='action'&&(typeof args.document_id!=='string'||typeof args.observation_id!=='string'))fail('STALE_OBSERVATION','A fresh document and observation identity are required.');
  const target={tabId:args.tab_id,frameIds:[args.frame_id??0]};

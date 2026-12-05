@@ -10,7 +10,7 @@ Stillhand includes native adapters for Windows, macOS and Linux. Input routes de
 
 ## Browser pages
 
-Chrome, Edge and Firefox page actions use the [companion extension](BROWSER.md), with shared DOM code and browser-specific packaging. Native browser observation is separate from page input. Browser pages do not require OS accessibility permission; internal browser pages, native dialogs and trusted hardware-event requirements are outside this adapter.
+Chrome and Edge page actions use the [companion extension](BROWSER.md), with shared DOM code and browser-specific packaging. Native browser observation is separate from page input. Browser pages do not require OS accessibility permission; internal browser pages, native dialogs and trusted hardware-event requirements are outside this adapter.
 
 ## Window and focus behavior
 

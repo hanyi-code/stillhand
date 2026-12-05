@@ -410,7 +410,7 @@ class Desktop:
         refuse('TARGET_CHANGED', 'The selected control left its window.')
 
     def act(self, name, args):
-        if os.path.basename(process_identity(args['pid'])[1]).lower() in ('chrome', 'chromium', 'chromium-browser', 'msedge', 'firefox', 'firefox-bin'):
+        if os.path.basename(process_identity(args['pid'])[1]).lower() in ('chrome', 'chromium', 'chromium-browser', 'msedge'):
             refuse('BROWSER_CHANNEL_REQUIRED', 'Use browser_tabs, browser_observe and browser_action for browser pages; no native page input sent.')
         root = self.window(args)
         item = self.element(args, root)
