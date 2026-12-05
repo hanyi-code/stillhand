@@ -32,7 +32,7 @@ See [compatibility](COMPATIBILITY.md) for operating limits and [the API](API.md)
 
 ## Custom executors
 
-The default frontend exposes eight tools. `node server.mjs --native-executor` exposes the lower-level stdio executor contract for operator-managed transports.
+The frontend advertises its tools through MCP `tools/list`. `node server.mjs --native-executor` exposes the lower-level stdio executor contract for operator-managed transports.
 
 `STILLHAND_DEVICES_FILE` selects an operator-owned [device configuration](../examples/devices.json). `STILLHAND_PYTHON` can choose the Linux Python interpreter. Each configured device must represent a different physical desktop. Tools cannot add devices or change the configuration. Pairing, remote credentials and network transport setup are outside this project's scope.
 

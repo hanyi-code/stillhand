@@ -21,7 +21,7 @@ Stillhand 让 MCP 客户端发现应用窗口、读取控件、点击、填写�
 
 ## 开始使用
 
-需要 **Node.js 22+**、已登录的交互式桌面，以及支持 **MCP stdio** 的可信客户端。
+需要 **Node.js 22+** 和支持 **MCP stdio** 的可信客户端。原生桌面工具另需已登录的交互式桌面。Linux 服务器可使用[托管的无头 Chrome 或 Edge](docs/BROWSER.md#linux-servers-without-a-display)，自动完成浏览器启动、扩展加载和独立配置持久化，无需图形界面。
 
 | 平台 | 原生运行条件 |
 | --- | --- |
@@ -57,7 +57,7 @@ cd stillhand
 
 | 工具 | 用途 |
 | --- | --- |
-| `browser_tabs`、`browser_observe`、`browser_action` | 通过配套扩展发现并操作浏览器页面 |
+| `browser_tabs`、`browser_open`、`browser_observe`、`browser_action` | 通过配套扩展发现并操作浏览器页面 |
 | `devices` | 检查已配置设备及原生环境就绪状态 |
 | `windows` | 发现当前应用窗口 |
 | `close_window` | 静默请求关闭窗口（包括最小化窗口），并核验关闭结果 |

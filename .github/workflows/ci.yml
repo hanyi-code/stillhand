@@ -54,4 +54,9 @@ jobs:
         run: |
           node test/chromium-browser-acceptance.mjs
           STILLHAND_TEST_BROWSER=microsoft-edge node test/chromium-browser-acceptance.mjs
+      - name: Linux headless lifecycle acceptance
+        if: runner.os == 'Linux'
+        run: |
+          env -u DISPLAY -u WAYLAND_DISPLAY node test/linux-headless-acceptance.mjs
+          env -u DISPLAY -u WAYLAND_DISPLAY STILLHAND_TEST_BRAND=edge node test/linux-headless-acceptance.mjs
       - run: npm pack --dry-run

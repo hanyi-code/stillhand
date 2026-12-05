@@ -21,7 +21,7 @@ The optional [Stillhand Companion](docs/BROWSER.md) supports Chrome and Edge. Us
 
 ## Getting started
 
-Requires **Node.js 22+**, an interactive desktop session and a trusted MCP client supporting **stdio**.
+Requires **Node.js 22+** and a trusted MCP client supporting **stdio**. Native desktop tools additionally require an interactive desktop session. Linux servers can use [managed headless Chrome or Edge](docs/BROWSER.md#linux-servers-without-a-display) without a display, with automatic startup, companion loading and persistent profiles.
 
 | Platform | Native prerequisites |
 | --- | --- |
@@ -57,7 +57,7 @@ The optional [Stillhand skill](skills/stillhand/SKILL.md) describes the agent wo
 
 | Tool | Purpose |
 | --- | --- |
-| `browser_tabs`, `browser_observe`, `browser_action` | Discover and operate browser pages through the companion |
+| `browser_tabs`, `browser_open`, `browser_observe`, `browser_action` | Discover and operate browser pages through the companion |
 | `devices` | Check configured devices and native readiness |
 | `windows` | Discover live application windows |
 | `close_window` | Request and verify normal closure, including minimized windows, without activation |

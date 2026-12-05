@@ -57,7 +57,7 @@ async function receive(line){
   if(request.id===undefined){if(request.method==='notifications/cancelled')requests.get(request.params?.requestId)?.abort();return;}
   try{
     let result;
-    if(request.method==='initialize')result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:nativeExecutor?'stillhand-native-executor':'stillhand',version:'0.3.3'}};
+    if(request.method==='initialize')result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:nativeExecutor?'stillhand-native-executor':'stillhand',version:'0.4.0'}};
     else if(request.method==='ping')result={};
     else if(request.method==='tools/list')result={tools:nativeExecutor?devices[0].client.catalog:tools};
     else if(request.method==='tools/call'){
@@ -65,7 +65,7 @@ async function receive(line){
       if(requests.has(request.id))throw Error('Duplicate request ID.');
       const abort=new AbortController();requests.set(request.id,abort);
       let output;
-      try{if(browser&&['browser_tabs','browser_observe','browser_action'].includes(name)){validate(name,args);output=await browser.call(name,args,{signal:abort.signal});}else output=await controller.call(name,args,{signal:abort.signal});}finally{requests.delete(request.id);}
+      try{if(browser&&['browser_tabs','browser_open','browser_observe','browser_action'].includes(name)){validate(name,args);output=await browser.call(name,args,{signal:abort.signal});}else output=await controller.call(name,args,{signal:abort.signal});}finally{requests.delete(request.id);}
       const images=output?.images??output?.observation?.images??[];
       if(output?.images)delete output.images;
       if(output?.observation?.images)delete output.observation.images;
