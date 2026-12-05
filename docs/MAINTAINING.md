@@ -38,9 +38,11 @@ The baseline protection for `main` requires a PR, passing checks, a current base
 ## Releases
 
 - Release deliberately from reviewed `main`; CI must not publish on a contributor's request.
-- Verify the changelog and matching package, server and optional plugin versions.
-- Run tests, `npm run check`, `npm pack --dry-run` and `python tools/package.py`; inspect archive contents.
+- Verify the changelog and matching package, server, browser extension and optional plugin versions.
+- Update the English and Chinese READMEs, browser/native setup, API, compatibility guide, examples and skill instructions with each relevant behavior change. Check that documented commands name files that exist and distinguish desktop setup from automatic Linux headless setup.
+- Run tests, `npm run check`, `npm pack --dry-run`, `node tools/package-browser.mjs` and `python tools/package.py`; inspect archive contents.
 - Confirm native prerequisites, the configured authorization policy and actual effects for the routes claimed in release notes.
+- Build source and extension archives from the reviewed release revision. Check archive contents, checksums and GitHub assets, and confirm the published latest release matches the intended version. Preserve historical tags and their versioned files.
 - Publish only to accounts and registries the owner controls. Keep release notes user-facing: changes, migration instructions and known compatibility limits.
 - Keep credentials, private acceptance records and internal development notes out of commits and release assets.
 

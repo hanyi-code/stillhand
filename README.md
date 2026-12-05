@@ -17,7 +17,12 @@ Control availability depends on the application, desktop session and OS permissi
 
 ## Browser pages
 
-The optional [Stillhand Companion](docs/BROWSER.md) supports Chrome and Edge. Use `browser_tabs → browser_observe → browser_action` for background page clicks, text replacement and scrolling, including inactive tabs and minimized browser windows. Install the user-level native host once, then enable the matching browser extension. Browser store signing is a separate publishing step.
+[Stillhand Companion](docs/BROWSER.md) supports Chrome and Edge with one shared Chromium extension package. Use `browser_tabs → browser_open` when a new URL is needed, then `browser_observe → browser_action` for page clicks, text replacement and scrolling.
+
+- **Desktop browsers:** install the user-level native host and enable the matching extension once. Page actions preserve inactive tabs and minimized windows.
+- **Linux servers without a display:** configure [managed headless mode](docs/BROWSER.md#linux-servers-without-a-display) once. Stillhand starts the browser, loads the companion and reuses its dedicated persistent profile automatically.
+
+Standard text fields and supported CodeMirror 5 documents have value readback. Verify application save or submission separately; see [browser input support](docs/BROWSER.md#use).
 
 ## Getting started
 
@@ -49,7 +54,7 @@ Add the service to your MCP client's configuration, replacing the script path wi
 }
 ```
 
-Use your client's configuration format and restart or reload its MCP connection. Start with `devices`, then `windows` and `observe`. Run only tasks you have authorized through that client. Set `STILLHAND_APPROVAL_POLICY=prompt` for additional application and foreground-operation prompts; this optional mode requires MCP elicitation support.
+Use your client's configuration format and restart or reload its MCP connection. For native applications, start with `devices → windows → observe`; for browser pages, start with `browser_tabs`. Run only tasks you have authorized through that client. Set `STILLHAND_APPROVAL_POLICY=prompt` for additional application and foreground-operation prompts; this optional mode requires MCP elicitation support.
 
 The optional [Stillhand skill](skills/stillhand/SKILL.md) describes the agent workflow. The [native adapter guide](docs/NATIVE.md) covers prerequisites, permissions and custom executor configuration.
 

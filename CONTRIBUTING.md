@@ -18,6 +18,7 @@ Fork the repository and create a topic branch from the latest `main`. Use Node.j
 npm test
 npm run check
 npm pack --dry-run
+node tools/package-browser.mjs
 python tools/package.py
 ```
 
@@ -27,7 +28,7 @@ For Linux adapter logic checks:
 python3 -m unittest discover -s test -p 'test_linux_native.py'
 ```
 
-The suite uses disposable stdio fixtures. Windows and macOS also compile their native helper and check startup where applicable. Passing CI does not establish application compatibility on a real desktop. `npm run smoke` performs a local readiness check without application input; desktop permissions may be needed.
+The unit suite uses disposable stdio fixtures. CI also exercises isolated Linux desktop controls and real headless Chrome and Edge lifecycle flows, including persistent profiles and CodeMirror document/submission checks. Browser test assets are downloaded from a pinned package with integrity checks and are not runtime dependencies. Windows and macOS compile their native helper and check startup where applicable. Passing CI does not establish application compatibility on a real desktop. `npm run smoke` performs a local readiness check without application input; desktop permissions may be needed.
 
 ## Native input and concurrency changes
 
