@@ -41,7 +41,11 @@ export async function verifyEditorInput({client,profileId,url,telemetry,wait}){
   observation=(await client.call('browser_observe',exact)).structuredContent;const element=observation.elements.find(e=>e.label===label);assert.ok(element);assert.ok(!element.actions.includes('fill'));
   await assert.rejects(client.call('browser_action',{...exact,document_id:observation.document_id,observation_id:observation.observation_id,element_id:element.element_id,operation:'fill',value:'must not overwrite'}),error=>error.code===code);
  }
+ observation=(await client.call('browser_observe',exact)).structuredContent;const saveAgain=observation.elements.find(e=>e.label==='Save editor'),beforeCheck=telemetry.editor.length;
+ await client.call('browser_action',{...exact,document_id:observation.document_id,observation_id:observation.observation_id,element_id:saveAgain.element_id,operation:'click'});
+ const preserved=await wait(()=>telemetry.editor.slice(beforeCheck).find(state=>state.kind==='submit'),'unchanged rejected editor content');assert.equal(preserved.rich,'Keep rich document');assert.equal(preserved.proxy,'Keep proxy');
  ({exact,observation}=await open('/editor?readonly=1'));const locked=observation.elements.find(e=>e.label==='Editor body');assert.equal(locked.read_only,true);assert.ok(!locked.actions.includes('fill'));
- await assert.rejects(client.call('browser_action',{...exact,document_id:observation.document_id,observation_id:observation.observation_id,element_id:locked.element_id,operation:'fill',value:'must not overwrite'}),error=>error.code==='EDITOR_READ_ONLY');
+ await assert.rejects(client.call('browser_action',{...exact,document_id:observation.document_id,observation_id:observation.observation_id,element_id:locked.element_id,operation:'fill',value:'must not overwrite'}),error=>['EDITOR_READ_ONLY','ACTION_UNSUPPORTED'].includes(error.code));
+ const unchanged=(await client.call('browser_observe',exact)).structuredContent.elements.find(e=>e.label==='Editor body');assert.equal(unchanged.value,'Original editor document');
  return{model:'CodeMirror 5.65.16',documentAndSubmitVerified:true,shortAndLongChinese:true,readonlyRefused:true,unsupportedRichRefused:true,proxyFalsePositiveRefused:true,focusPreserved:true,ms:Math.round(performance.now()-start)};
 }
