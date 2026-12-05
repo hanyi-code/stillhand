@@ -17,7 +17,12 @@ Stillhand 让 MCP 客户端发现应用窗口、读取控件、点击、填写�
 
 ## 浏览器页面
 
-可选的 [Stillhand Companion 扩展](docs/BROWSER.md) 支持 Chrome 和 Edge。通过 `browser_tabs → browser_observe → browser_action` 执行页面后台点击、文字替换和滚动，包括非活动标签页和最小化浏览器窗口。只需安装一次用户级本机主机，并在浏览器启用对应扩展。本地加载的扩展可保留安装；商店上架是独立的发布步骤。
+[Stillhand Companion 扩展](docs/BROWSER.md) 支持 Chrome 和 Edge，两者共用一份 Chromium 扩展包。需要打开新网址时调用 `browser_tabs → browser_open`，随后通过 `browser_observe → browser_action` 执行页面点击、文字替换和滚动。
+
+- **桌面浏览器：**安装用户级本机主机，并一次性启用对应扩展；页面操作保留非活动标签页和最小化窗口的状态。
+- **无图形界面的 Linux 服务器：**一次性配置[托管无头模式](docs/BROWSER.md#linux-servers-without-a-display)，后续自动启动浏览器、加载扩展并复用专用持久化配置。
+
+普通文本字段和受支持的 CodeMirror 5 正文有值回读；应用保存或提交需要另外验证，详见[浏览器输入支持](docs/BROWSER.md#use)。
 
 ## 开始使用
 
@@ -49,7 +54,7 @@ cd stillhand
 }
 ```
 
-按客户端要求使用对应的配置格式，然后重启或重载 MCP 连接。从 `devices → windows → observe` 开始发现目标，仅执行你已在客户端授权的任务。如需额外的应用和前台操作审批，可设置 `STILLHAND_APPROVAL_POLICY=prompt`；该可选模式要求客户端支持 MCP elicitation。
+按客户端要求使用对应的配置格式，然后重启或重载 MCP 连接。原生应用从 `devices → windows → observe` 开始发现目标，浏览器页面从 `browser_tabs` 开始，仅执行你已在客户端授权的任务。如需额外的应用和前台操作审批，可设置 `STILLHAND_APPROVAL_POLICY=prompt`；该可选模式要求客户端支持 MCP elicitation。
 
 可选的 [Stillhand skill](skills/stillhand/SKILL.md) 提供代理调用流程。[原生适配文档](docs/NATIVE.md) 说明权限、运行条件和自定义执行器配置。
 
