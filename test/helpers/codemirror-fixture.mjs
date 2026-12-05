@@ -20,7 +20,7 @@ export async function verifyEditorInput({client,profileId,url,telemetry,wait}){
  const start=performance.now();
  const open=async suffix=>{
   const opened=(await client.call('browser_open',{profile_id:profileId,url:url+suffix})).structuredContent,exact={profile_id:profileId,tab_id:opened.tab_id};
-  const observation=await wait(async()=>{const result=(await client.call('browser_observe',exact)).structuredContent;return result.elements.find(e=>e.label==='Editor body'&&e.value_source==='editor-document')?result:undefined;},'editor model observation');
+  const observation=await wait(async()=>{try{const result=(await client.call('browser_observe',exact)).structuredContent;return result.elements.find(e=>e.label==='Editor body'&&e.value_source==='editor-document')?result:undefined;}catch{return undefined;}},'editor model observation');
   return{exact,observation};
  };
  let {exact,observation}=await open('/editor');

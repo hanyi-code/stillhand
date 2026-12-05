@@ -11,6 +11,8 @@ For Chrome or Edge **page** tasks, first call `browser_tabs`. Choose a unique pr
 
 If `browser_tabs` reports `extension_unavailable`, explain the one-time setup in [browser companion](../../docs/BROWSER.md). Do not claim browser actions are available before the extension connects. For a Linux server without a display, use the managed headless setup documented there; it automatically starts the browser and loads the extension. A browser or manager restart invalidates previous page observations: rediscover and inspect fresh state, without replaying prior input. Browser observation is frame-scoped; explicitly select a frame when needed. Read `elements_complete`, `text_truncated` and result status before reporting completion. Native browser UI or trusted-event requirements are separate from supported DOM actions.
 
+For editor inputs, use only advertised `fill` actions. CodeMirror 5 results must confirm the editor document (`editor.verification: "editor-document"`), not a helper textarea. Unsupported rich editors are refused; inspect supported application UI rather than substituting keyboard injection or arbitrary page scripts. After filling, separately verify the user's requested save or submission.
+
 For native application tasks:
 
 1. Call `devices` and choose a ready device. Call `windows`, then `observe` for an exact live process/window. Distinguish driver-declared support from real acceptance on that platform.
