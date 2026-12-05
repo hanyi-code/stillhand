@@ -4,7 +4,9 @@ Stillhand Companion adds background page actions for Chrome and Edge. The MCP se
 
 ## Install
 
-Use Node.js 22 or newer. From an extracted Stillhand package, run:
+Download the MCP source archive from [GitHub Releases](https://github.com/hanyi-code/stillhand/releases/latest). Each release also provides a standalone Chromium companion ZIP shared by Chrome and Edge. The installer generates the same extension files locally.
+
+Use Node.js 22 or newer. From the extracted MCP source archive, run:
 
 ```sh
 node tools/install-browser.mjs --install
@@ -14,6 +16,8 @@ The installer registers the native messaging host for the current user on Window
 
 - **Chrome:** open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the printed `chromium` directory.
 - **Edge:** open `edge://extensions`, enable Developer mode, choose **Load unpacked**, and select the same `chromium` directory.
+
+Keep Developer mode enabled and leave the loaded extension directory in place. Browser restarts do not require loading the extension again.
 
 The extension popup reports the native host connection. Connect once after installation if necessary. The extension follows your browser's site permissions; file URLs additionally require browser-granted file access. Browser store publication and signing are separate from publishing source code on GitHub.
 
