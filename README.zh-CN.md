@@ -62,7 +62,10 @@ cd stillhand
 
 | 工具 | 用途 |
 | --- | --- |
-| `browser_tabs`、`browser_open`、`browser_observe`、`browser_action` | 通过配套扩展发现并操作浏览器页面 |
+| `browser_tabs` | 发现已连接的浏览器配置和标签页 |
+| `browser_open` | 在已有浏览器窗口中打开非活动标签页 |
+| `browser_observe` | 读取页面内容和支持的控件 |
+| `browser_action` | 对已观察的页面目标执行点击、填写或滚动 |
 | `devices` | 检查已配置设备及原生环境就绪状态 |
 | `windows` | 发现当前应用窗口 |
 | `close_window` | 静默请求关闭窗口（包括最小化窗口），并核验关闭结果 |

@@ -62,7 +62,10 @@ The optional [Stillhand skill](skills/stillhand/SKILL.md) describes the agent wo
 
 | Tool | Purpose |
 | --- | --- |
-| `browser_tabs`, `browser_open`, `browser_observe`, `browser_action` | Discover and operate browser pages through the companion |
+| `browser_tabs` | Discover connected browser profiles and tabs |
+| `browser_open` | Open an inactive tab in an existing browser window |
+| `browser_observe` | Read page content and supported controls |
+| `browser_action` | Click, fill or scroll an observed page target |
 | `devices` | Check configured devices and native readiness |
 | `windows` | Discover live application windows |
 | `close_window` | Request and verify normal closure, including minimized windows, without activation |
