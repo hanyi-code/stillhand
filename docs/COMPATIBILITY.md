@@ -10,7 +10,7 @@ Stillhand includes native adapters for Windows, macOS and Linux. Input routes de
 
 ## Browser pages
 
-Chrome and Edge page actions use the [companion extension](BROWSER.md), with shared DOM code and one Chromium package for both browsers. Native browser observation is separate from page input. Browser pages do not require OS accessibility permission; internal browser pages, native dialogs and trusted hardware-event requirements are outside this adapter.
+Chrome and Edge page actions use the [companion extension](BROWSER.md), with shared DOM code and one Chromium package for both browsers. Contenteditable inputs expose DOM evidence, not an application-model guarantee; application persistence requires a separate save and readback check. Native browser observation is separate from page input. Browser pages do not require OS accessibility permission; internal browser pages, native dialogs and trusted hardware-event requirements are outside this adapter.
 
 Linux servers without a graphical session can use the managed headless browser setup in the [browser guide](BROWSER.md#linux-servers-without-a-display). This mode manages Chrome or Edge and its dedicated persistent profile; native desktop applications still require a graphical accessibility session.
 

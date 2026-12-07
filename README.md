@@ -22,7 +22,7 @@ Control availability depends on the application, desktop session and OS permissi
 - **Desktop browsers:** install the user-level native host and enable the matching extension once. Page actions preserve inactive tabs and minimized windows.
 - **Linux servers without a display:** configure [managed headless mode](docs/BROWSER.md#linux-servers-without-a-display) once. Stillhand starts the browser, loads the companion and reuses its dedicated persistent profile automatically.
 
-Standard text fields and supported CodeMirror 5 documents have value readback. Verify application save or submission separately; see [browser input support](docs/BROWSER.md#use).
+Standard text fields, single-select controls and contenteditable hosts have bounded DOM value readback. Supported CodeMirror 5 documents additionally have editor-model verification. Verify application save or submission separately; see [browser input support](docs/BROWSER.md#use).
 
 ## Getting started
 

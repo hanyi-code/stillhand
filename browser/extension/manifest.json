@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Stillhand Companion",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Background page inspection and actions for Stillhand.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtEFaUvdXfptUrd8+4zFn26elq6ORlz7W7Zw/aXsgQNDGFiCCRoePCbV7jWOvzUHKu9ao/welPIoye7ng3UKEOtl+jk4qOpWTWThM5Ige0qLcIS/GDSsHtuiT6OnXxXgnI1SI9r7Znw7Xfj2pMfNfSiNp8a/hq2zpUcmPi/THZuYHWlNTb7zRxxoxzjweKbGHECPjUwA6u0cL/hEiUpgX1tIyXAciWpBUbiaEsfIKyXIucs0wB8ury28ONxIon3sgFE7L+/jG8O4vzS6LEpsJO0+FeHWmgY49V4fldmqrEeWFiKkvgSUJVdP0Kgqn3fdOei+CafudpL5p06RR4An/2QIDAQAB",
   "permissions": [

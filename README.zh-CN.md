@@ -22,7 +22,7 @@ Stillhand 让 MCP 客户端发现应用窗口、读取控件、点击、填写�
 - **桌面浏览器：**安装用户级本机主机，并一次性启用对应扩展；页面操作保留非活动标签页和最小化窗口的状态。
 - **无图形界面的 Linux 服务器：**一次性配置[托管无头模式](docs/BROWSER.md#linux-servers-without-a-display)，后续自动启动浏览器、加载扩展并复用专用持久化配置。
 
-普通文本字段和受支持的 CodeMirror 5 正文有值回读；应用保存或提交需要另外验证，详见[浏览器输入支持](docs/BROWSER.md#use)。
+普通文本字段、单选下拉框和 contenteditable 编辑宿主支持有界的 DOM 值回读；受支持的 CodeMirror 5 正文另有编辑器模型校验。应用保存或提交需要另外验证，详见[浏览器输入支持](docs/BROWSER.md#use)。
 
 ## 开始使用
 
