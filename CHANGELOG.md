@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1
+
+- Discover editable hosts without duplicating inherited editable descendants; support contenteditable text replacement with explicit DOM-only evidence and independent save verification.
+- Add single-select fills, custom click-target discovery, exact visible-text targeting and bounded longer DOM field readback.
+- Scope duplicate control labels by observed dialog/container ancestry, expose safe HTTP(S) link destinations and read hidden-input label toggle states.
+- Hide the companion connection button while checking or connected, keeping it available when disconnected.
+
 ## 0.4.0
 
 - Verify CodeMirror 5 fills against the editor document and synchronize backing form fields; refuse unsupported rich editor mutations.

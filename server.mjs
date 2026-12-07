@@ -57,7 +57,7 @@ async function receive(line){
   if(request.id===undefined){if(request.method==='notifications/cancelled')requests.get(request.params?.requestId)?.abort();return;}
   try{
     let result;
-    if(request.method==='initialize')result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:nativeExecutor?'stillhand-native-executor':'stillhand',version:'0.4.0'}};
+    if(request.method==='initialize')result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:nativeExecutor?'stillhand-native-executor':'stillhand',version:'0.4.1'}};
     else if(request.method==='ping')result={};
     else if(request.method==='tools/list')result={tools:nativeExecutor?devices[0].client.catalog:tools};
     else if(request.method==='tools/call'){
