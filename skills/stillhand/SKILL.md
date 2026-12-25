@@ -15,7 +15,7 @@ If `browser_tabs` reports `extension_unavailable`, explain the one-time setup in
 
 For inputs, use advertised `fill` actions for text fields, single-select controls and contenteditable hosts; do not add website-specific input scripts. If visible text has no control target, observe with exact `target_text` taken from page text, then use the returned fresh target. Request `max_value_length` when a long DOM field must be compared, and check truncation. Resolve repeated labels using observed dialog/container ancestry (`ancestor_element_ids`); select one exact target before input. Anchor `href` can identify a destination without clicking. Contenteditable evidence is `editable-dom`, not an editor-model proof: inspect the application preview and save/reopen result before claiming completion.
 
-For editor inputs, use only advertised `fill` actions. CodeMirror 5 results must confirm the editor document (`editor.verification: "editor-document"`), not a helper textarea. Known unsupported editor routes are refused; inspect supported application UI rather than substituting keyboard injection or arbitrary page scripts. Other editor models require separate validation before claiming their document state or submission is correct. After filling, separately verify the user's requested save or submission.
+For document editors, read [model-backed editors](references/editors.md) when model or structured editing is needed. Use only advertised actions and model operations. `fill` takes literal text; structured `edit` parameters are separate. Model verification does not prove application persistence: verify the requested save or submission separately. Unsupported routes do not admit arbitrary page scripts or keyboard fallback.
 
 For native application tasks:
 

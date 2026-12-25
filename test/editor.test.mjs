@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs/promises';
+import {editorModels} from '../browser/extension/editor-models.js';
 import vm from 'node:vm';
 
 async function editorFixture(){
@@ -10,7 +10,7 @@ async function editorFixture(){
  wrapper.CodeMirror={getInputField:()=>input,getWrapperElement:()=>wrapper,getOption:()=>readonly,getValue:()=>documentValue,setValue:value=>{writes++;documentValue=value;},save:()=>{saved=documentValue;}};
  input.closest=()=>wrapper;
  const context=vm.createContext({chrome,URL,HTMLTextAreaElement:TextArea,document:{querySelectorAll:()=>[input]}});
- vm.runInContext(await fs.readFile(new URL('../browser/extension/worker.js',import.meta.url),'utf8'),context);
+ vm.runInContext('var editorModels = '+editorModels.toString(),context);
  const nonce='12345678-1234-1234-1234-123456789abc';
  return{input,wrapper,probe:async request=>JSON.parse(JSON.stringify(await context.editorModels([{nonce,...request}])))[0],readonly:()=>{readonly=true;},state:()=>({documentValue,writes,saved})};
 }

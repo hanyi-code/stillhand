@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Separate literal text fill from explicit, bounded document-model edits; add an EditorKit-style binding adapter for blocks and variable-width text tables.
+- Document model evidence, application persistence and unsupported structures separately, without prescribing document content or templates.
+
 ## 0.4.1
 
 - Discover editable hosts without duplicating inherited editable descendants; support contenteditable text replacement with explicit DOM-only evidence and independent save verification.

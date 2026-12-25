@@ -56,7 +56,7 @@ test('the companion opens a new inactive tab and rejects executable URLs before 
   const port={onDisconnect:listener,onMessage:{addListener(fn){nativeListeners.push(fn);}},postMessage(message){sent.push(message);}};
   let windows=[{id:4}];
   const chrome={storage:{local:{get:async()=>({profileId:'fixture'}),set:async()=>{}}},runtime:{connectNative:()=>port,onInstalled:listener,onStartup:listener,onMessage:listener},alarms:{onAlarm:listener,create(){}},windows:{getAll:async()=>windows},tabs:{create:async args=>{created.push(args);return{id:17,windowId:4};}}};
-  vm.runInNewContext(await fs.readFile(new URL('../browser/extension/worker.js',import.meta.url),'utf8'),{chrome,URL,crypto:{randomUUID:()=> 'fixture'}});
+  vm.runInNewContext((await fs.readFile(new URL('../browser/extension/worker.js',import.meta.url),'utf8')).replace(/^import .*;\n/, ''),{chrome,URL,crypto:{randomUUID:()=> 'fixture'}});
   await new Promise(resolve=>setImmediate(resolve));
   nativeListeners[0]({id:'first',method:'open',args:{url:'https://example.com/'}});await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(JSON.parse(JSON.stringify(created)),[{url:'https://example.com/',active:false,windowId:4}]);assert.equal(sent.find(message=>message.id==='first').result.tab_id,17);
