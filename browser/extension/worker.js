@@ -1,42 +1,27 @@
+import {editorModels} from './editor-models.js';
 const api=globalThis.chrome;
-// MAIN-world access is limited to marked CodeMirror inputs in the pinned Chrome document.
-async function editorModels(requests){
- const results=[];
- for(const request of requests){
-  let changed=false;
-  try{
-   if(!/^[a-f0-9-]{36}$/.test(request.nonce))throw Error('Invalid editor identity');
-   const matches=document.querySelectorAll('[data-stillhand-editor-proof="'+request.nonce+'"]');
-   if(matches.length!==1)throw Error('Ambiguous editor identity');
-   const input=matches[0],wrapper=input.closest('.CodeMirror'),editor=wrapper?.CodeMirror;
-   if(!(input instanceof HTMLTextAreaElement)||!editor||editor.getInputField?.()!==input||editor.getWrapperElement?.()!==wrapper||typeof editor.getValue!=='function'||typeof editor.getOption!=='function')throw Error('Unsupported editor');
-   const readOnly=!!editor.getOption('readOnly');
-   if(request.operation==='replace'){
-    if(readOnly){results.push({nonce:request.nonce,error:'EDITOR_READ_ONLY'});continue;}
-    if(typeof request.value!=='string'||request.value.length>65536||typeof editor.setValue!=='function')throw Error('Unsupported replacement');
-    changed=true;editor.setValue(request.value);if(typeof editor.save==='function')editor.save();await Promise.resolve();
-   }
-   const value=editor.getValue();if(typeof value!=='string')throw Error('Unsupported document read');
-   results.push({nonce:request.nonce,supported:true,read_only:readOnly,value:value.slice(0,2048),value_truncated:value.length>2048,length:value.length,...(request.value!==undefined?{matches:value===request.value}:{})});
-  }catch{results.push({nonce:request.nonce,error:changed?'EDITOR_INPUT_UNKNOWN':'EDITOR_FILL_UNSUPPORTED'});}
- }
- return results;
-}
-async function probeEditors(target,requests){
- const results=await api.scripting.executeScript({target,world:'MAIN',func:editorModels,args:[requests]});
+async function probeEditors(target,requests,budget=65536){
+ const results=await api.scripting.executeScript({target,world:'MAIN',func:editorModels,args:[requests,budget]});
  if(results.length!==1||!Array.isArray(results[0].result))fail('EDITOR_INPUT_UNKNOWN','Editor document readback is unavailable; inspect without replay.');
  return results[0].result;
 }
 async function enrichEditors(observation,target,expected){
- const rows=observation.elements.filter(row=>row.editor_proof),requests=rows.slice(0,32).map(row=>({nonce:row.editor_proof,operation:'read',...(row.editor_proof===expected?.nonce?{value:expected.value}:{})}));
- let values=[];
- try{if(requests.length)values=await probeEditors(target,requests);}catch{}
- let selected;
- for(const row of rows){const value=values.find(item=>item.nonce===row.editor_proof);if(row.editor_proof===expected?.nonce)selected=value;
-  if(value?.supported){row.value=value.value;row.value_truncated=value.value_truncated;row.value_source='editor-document';row.read_only=value.read_only;}
-  if(!value?.supported||value.read_only)row.actions=row.actions.filter(action=>action!=='fill');
+ const rows=observation.elements.filter(row=>row.editor_proof),budget=Math.max(0,65536-observation.elements.reduce((sum,row)=>sum+(row.editor_proof?0:row.value?.length??0),0));let selected,values=[];
+ const requests=rows.slice(0,32).map(row=>({nonce:row.editor_proof,kind:row.editor_type,operation:'read',limit:observation.editor_value_limit??2048,...(row.editor_proof===expected?.nonce&&expected.value!==undefined?{value:expected.value}:{})}));
+ try{if(requests.length)values=await probeEditors(target,requests,budget);}catch{}
+ for(const row of rows){
+  const value=values.find(item=>item.nonce===row.editor_proof);
+  if(row.editor_proof===expected?.nonce)selected=value;
+  if(value?.supported){
+   if(value.value!==undefined){row.value=value.value;row.value_length=value.length;row.value_truncated=value.value_truncated;}
+   row.value_source='editor-document';row.read_only=value.read_only;row.editor=value.info;
+   if(!value.read_only&&value.info.operations.some(op=>op!=='fill')&&!row.actions.includes('edit'))row.actions.push('edit');
+  }
+  if(!value?.supported||value.read_only||!value.info.operations.includes('fill'))row.actions=row.actions.filter(action=>action!=='fill');
+  if(!value?.supported||value.read_only||!value.info.operations.some(op=>op!=='fill'))row.actions=row.actions.filter(action=>action!=='edit');
   delete row.editor_proof;
  }
+ delete observation.editor_value_limit;
  return{selected,hadEditors:rows.length>0};
 }
 let port,profileId,queue=Promise.resolve(),lastError,connecting,managedHeadless=false;
@@ -70,15 +55,15 @@ async function dispatch(message){
  try{
   if(data.deferred_editor){
    if(!documentId)fail('EDITOR_INPUT_UNKNOWN','A pinned browser document is required for editor input.');
-   const nonce=data.deferred_editor.nonce,mutation=(await probeEditors(pinned,[{nonce,operation:'replace',value:args.value}]))[0];
+   const {nonce,kind}=data.deferred_editor,mutation=(await probeEditors(pinned,[{nonce,kind,operation:args.operation==='edit'?'edit':'replace',...(args.operation==='edit'?{edit:args.edit}:{value:args.value})}]))[0];
    if(mutation?.error&&mutation.error!=='EDITOR_INPUT_UNKNOWN')fail(mutation.error,'The selected editor refused replacement. No document input was sent.');
    const refreshed=await api.scripting.executeScript({target:pinned,func:nonce=>globalThis.__stillhandCompanion.finishEditor(nonce),args:[nonce]});
    const fresh=refreshed[0]?.result;if(!fresh?.observation)fail('EDITOR_INPUT_UNKNOWN','Editor changed; inspect without replay.');
-   editorTarget={nonce:fresh.target_editor_ref,value:args.value,uncertain:!mutation?.supported};
-   data={status:'postcondition_unknown',route:'browser-editor',editor:{type:'codemirror5',verification:'editor-document',verified:false},observation:fresh.observation};
+   editorTarget={nonce:fresh.target_editor_ref,value:args.value,structural:args.operation==='edit',mutation,uncertain:!mutation?.supported};
+   data={status:'postcondition_unknown',route:'browser-editor',editor:{type:mutation?.type??kind,verification:'editor-document',verified:false},observation:fresh.observation};
   }
   const observation=data.observation??data,{selected,hadEditors}=await enrichEditors(observation,pinned,editorTarget);
-  if(editorTarget){data.editor.verified=!editorTarget.uncertain&&selected?.supported===true&&selected.matches===true;data.editor.value_length=selected?.length;data.status=data.editor.verified?'verified':editorTarget.uncertain?'postcondition_unknown':selected?.supported?'postcondition_unsatisfied':'postcondition_unknown';}
+  if(editorTarget){data.editor.verified=!editorTarget.uncertain&&(editorTarget.structural?editorTarget.mutation.verified===true:selected?.supported===true&&selected.matches===true);if(editorTarget.structural)data.editor.blocks=editorTarget.mutation.blocks;data.editor.value_length=selected?.length;data.status=data.editor.verified?'verified':editorTarget.uncertain?'postcondition_unknown':selected?.supported?'postcondition_unsatisfied':'postcondition_unknown';}
   if(args.expect&&hadEditors){
    const verified=await api.scripting.executeScript({target:pinned,func:(snapshot,expect)=>globalThis.__stillhandCompanion.verifySnapshot(snapshot,expect),args:[observation,args.expect]});
    data.verification=verified[0]?.result;
